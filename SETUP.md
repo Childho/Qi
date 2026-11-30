@@ -107,7 +107,7 @@
 
 1. 在本仓库目录 `git pull` 更新 main；
 2. 对 `third-party.md` 每条：获取上游最新版本，与本机已安装版本比较；
-3. 执行下文《插件同步流程》一节（DSH 插件部分仅 DSH 环境必做；独立仓库插件部分不依赖 DSH，任何环境都可做；与第 2 步互不阻塞）；
+3. 执行下文《插件同步流程》一节（DSH 插件部分仅 DSH 环境必做；独立仓库插件/skill 部分不依赖 DSH，任何环境都可做；与第 2 步互不阻塞）；
 4. 有更新时（skills 或插件任一）：
    1. 从 main 切出分支（skills 用 `update/skills-<YYYYMMDD>`，插件用 `update/plugins-<YYYYMMDD>`，同日可并入同一分支）；
    2. 在本机安装更新后的 skills；
@@ -121,7 +121,7 @@
 
 ## 插件同步流程（月度更新第 3 步调用；也可随时手动触发）
 
-手动触发方式：任何机器、任何时间对 AI 说「按 Qi 仓库 `SETUP.md` 的《插件同步流程》执行」。方向是**项目侧 → Qi 仓库**：DSH 插件在各项目里开发并装进本机 profile，独立仓库插件发布在自己的 GitHub 仓库；Qi 是归档不是母本。
+手动触发方式：任何机器、任何时间对 AI 说「按 Qi 仓库 `SETUP.md` 的《插件同步流程》执行」。方向是**项目侧 → Qi 仓库**：DSH 插件在各项目里开发并装进本机 profile，独立仓库插件与自研 skill 发布在各自的 GitHub 仓库；Qi 是归档不是母本。
 
 1. 遍历本机所有 DSH profile 的 `package.json`（`~/.dsh/profiles/*/package.json`），汇总每个 `dsh.profile.bundles` 数组中的显式安装插件（**忽略** `@deepseek-ai/` 开头的内置包，它们随 DSH 发行）。无 DSH 环境时跳过本步。
 2. 对每个**已收录的自研插件**（`plugins/` 下有对应目录）：
@@ -129,10 +129,11 @@
    - 以母本内容**覆盖** Qi 侧目录（项目侧为准，Qi 是最后已知良好归档）；
    - 若 Qi 侧 `version` 高于母本版本：不覆盖，在 PR 中标注冲突，人工裁决。
 3. **独立仓库插件**（`plugins/` 下无 `package.json` 的目录，如 `plugins/zcode-tempo/`）：母本不是 DSH profile，而是各自的发布仓库（zcode-tempo 为 `github.com/Childho/zcode-tempo`）。取母本最新 main，用 `git archive HEAD | tar -x` 解包**覆盖** Qi 侧目录；不要直接拷贝 Windows 检出的工作区，除非确认行尾仍是 LF（该类安装器按运行文件字节计算版本，行尾变了版本校验就失真）。覆盖后用 git diff 比对，把上游变更摘要写进 PR。
-4. 遇到 **Qi 未收录的插件**：**不入库**，在 PR/汇报中列出名字、版本与来源路径，待用户人工确认是否收录（防止试验品污染档案）。
-5. **第三方插件**：对照 `plugins/third-party.md` 检查本机安装版本与清单差异、上游是否有新版本；只报告与建议，不擅自升级。
-6. 有任何变更：切分支 `update/plugins-<YYYYMMDD>`，提交、push、开 PR（同《月度更新流程》第 4 步约定）；无变更：汇报"无更新"。
-7. 顺带提醒用户遵守软约束（仅 DSH 插件）：插件改动顺手升 `version`；在新 DSH 版本上验收后，往插件 `package.json` 的 `dsh.compatibility.dshReleases` 追加一条记录。
+4. **独立仓库 skill**（`skills/` 下在 `tools/build-dashboard.py` `OWN_SKILL_SOURCES` 记了母本的目录，目前 `skills/less-is-more/`）：母本 = 发布仓库里的 `skills/<name>/` 子树（less-is-more 为 `github.com/Childho/less-is-more`）。取母本最新 main，用 `git archive HEAD skills/<name> | tar -x` 解包，**只取该子树覆盖** Qi 侧 `skills/<name>/`（上游的 tests/tasks 等开发脚手架不入 Qi）；保持 LF，覆盖后 git diff 比对。变更归 `update/skills-<YYYYMMDD>` 分支。
+5. 遇到 **Qi 未收录的插件或 skill**：**不入库**，在 PR/汇报中列出名字、版本与来源路径，待用户人工确认是否收录（防止试验品污染档案）。
+6. **第三方插件**：对照 `plugins/third-party.md` 检查本机安装版本与清单差异、上游是否有新版本；只报告与建议，不擅自升级。
+7. 有任何变更：切分支 `update/plugins-<YYYYMMDD>`（skill 回流按第 4 步归 `update/skills-<YYYYMMDD>`），提交、push、开 PR（同《月度更新流程》第 4 步约定）；无变更：汇报"无更新"。
+8. 顺带提醒用户遵守软约束（仅 DSH 插件）：插件改动顺手升 `version`；在新 DSH 版本上验收后，往插件 `package.json` 的 `dsh.compatibility.dshReleases` 追加一条记录。
 
 ## 附录：常见 harness 安装位置参考（非权威，以各官方文档为准）
 

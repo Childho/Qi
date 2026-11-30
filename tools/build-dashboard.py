@@ -6,7 +6,8 @@
 界面：KARLO 纸墨色系、仓库资产分布、快捷目录和可折叠清单，离线可用。
 
 数据来源与解析规则（进货单是给人读的自由格式 markdown，格式大改时同步改这里）：
-  1. skills/            目录即清单；SKILL.md frontmatter 的 description 作简介
+  1. skills/            目录即清单；SKILL.md frontmatter 的 description 作简介；
+                        独立仓库 skill 的母本链接取脚本内 OWN_SKILL_SOURCES（与 SETUP.md 同源）
   2. third-party.md     按 `## 节` 分组（跳过"收录规则"）；表格行第一列是名称，
                         可能是 `a` / `b` 反引号多列（拆成多条）；节内独立
                         "来源：" 行作为节级来源；列数不固定，最后列视为用途
@@ -39,6 +40,12 @@ PLACEHOLDER = "<本地填写"
 # 归档目录须与上游逐字节一致，不能往里加文件，故 Qi 侧在此记录。
 INDEPENDENT_PLUGIN_SOURCES = {
     "zcode-tempo": "https://github.com/Childho/zcode-tempo",
+}
+
+# 独立仓库 skill 的母本地址（与 SETUP.md《插件同步流程》一致）。同上，Qi 只归档
+# 上游仓库的 skills/<name>/ 子树，不放测试、任务等开发脚手架，母本在此记录。
+OWN_SKILL_SOURCES = {
+    "less-is-more": "https://github.com/Childho/less-is-more",
 }
 
 
@@ -128,7 +135,8 @@ def collect_own_skills() -> tuple[list[dict], datetime | None]:
             continue
         m = re.search(r"^description:\s*(.+)$", read_text(d / "SKILL.md"), re.M)
         t = git_last_commit(f"skills/{d.name}")
-        items.append({"name": d.name, "desc": m.group(1).strip() if m else "", "when": t})
+        items.append({"name": d.name, "desc": m.group(1).strip() if m else "",
+                      "src": OWN_SKILL_SOURCES.get(d.name, ""), "when": t})
         latest = max(latest, t) if latest and t else (t or latest)
     return items, latest
 
@@ -688,8 +696,8 @@ def ext_link(url: str, text: str) -> str:
     return f'<a href="{escape(url)}" target="_blank" rel="noopener">{escape(text)}</a>'
 
 
-def tpp_src_line(source: str) -> str:
-    """第三方插件行的来源小字（与 skills 进货单同款式）。"""
+def src_line(source: str) -> str:
+    """插件/skill 行的来源小字（与 skills 进货单同款式）。"""
     url, disp, note = short_url(source)
     if not url:
         return ""
@@ -749,7 +757,7 @@ def render() -> str:
     skills_body = (
         table_html(
             ["名称", "简介", "最后变更"],
-            [f'<tr><td class="name mono">{escape(i["name"])}</td>{desc_cell(i["desc"])}{when_cell(i["when"])}</tr>'
+            [f'<tr><td class="name mono">{escape(i["name"])}{src_line(i["src"])}</td>{desc_cell(i["desc"])}{when_cell(i["when"])}</tr>'
              for i in skills],
         )
         if skills
@@ -757,13 +765,13 @@ def render() -> str:
     )
     plugins_body = table_html(
         ["名称", "简介", "版本", "最后变更"],
-        [f'<tr><td class="name mono">{escape(i["name"])}{tpp_src_line(i["src"])}</td>{desc_cell(i["desc"])}'
+        [f'<tr><td class="name mono">{escape(i["name"])}{src_line(i["src"])}</td>{desc_cell(i["desc"])}'
          f'{meta_cell(i["meta"], "版本")}{when_cell(i["when"])}</tr>'
          for i in plugins],
     )
     tpp_body = table_html(
         ["名称", "用途", "版本", "已验证 DSH"],
-        [f'<tr><td class="name mono">{escape(i["name"])}{tpp_src_line(i["source"])}</td>{desc_cell(i["desc"])}'
+        [f'<tr><td class="name mono">{escape(i["name"])}{src_line(i["source"])}</td>{desc_cell(i["desc"])}'
          f'{meta_cell(i["ver"], "版本")}{meta_cell(i["dsh"], "已验证 DSH")}</tr>' for i in tpp],
     )
     prompts_body = table_html(

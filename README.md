@@ -33,7 +33,7 @@
 
 ## 维护规则
 
-- **收录**：skill 先在本机试用，认可后手动拷入 `skills/` 并提交。仓库不做自动回流。
+- **收录**：skill 先在本机试用，认可后手动拷入 `skills/` 并提交。仓库不做自动回流。自研 skill 若在独立 GitHub 仓库开发（如 [Childho/less-is-more](https://github.com/Childho/less-is-more)），Qi 只归档其 `skills/<name>/` 子树，回流以该仓库为准，同走《插件同步流程》。
 - **DSH 插件**：在各项目里开发并装进本机 profile（DSH 是 DeepSeek Harness 的缩写，AI 工具外壳）。认可后源码入 `plugins/`（自研）或记一行进 `plugins/third-party.md`（第三方）。定期回流：月度任务自动兜底，或随时对 AI 说「按 Qi 的《插件同步流程》执行」；新插件只报告待审，不自动入库。
 - **ZCode 桌面插件**：zcode-tempo 在独立仓库（[Childho/zcode-tempo](https://github.com/Childho/zcode-tempo)）开发发布，Qi 只归档其发布版到 `plugins/zcode-tempo/`，回流以该仓库为准，安装见 SETUP.md 第 5.2 节。
 - **提示词**：只收实际在用的，一条一文件入 `prompts/`（模板见 [prompts/README.md](prompts/README.md)），不常用即删。提示词是纯文本、无执行风险，**豁免**"第三方内容不入库"：外部来源可直接入库，但条目内标一行出处（第三方代码/工具仍走进货单）。

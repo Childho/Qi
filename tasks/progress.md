@@ -44,6 +44,13 @@
 - **事故与根因**：守候脚本「等 ZCode 退出再装」被 pgrep 完整路径匹配骗过——ZCode 主进程命令行是裸 `ZCode`（Electron 自重启换了 argv[0]），脚本误判已退出、在运行中跑完全程。因安装器原子替换 + 写回校验，事后 `check`（已安装）、运行文件（fa1abb0ec906bc58）齐全、签名严格校验通过，未造成损坏。教训：进程等待用 `pgrep -x ZCode`，勿信完整路径。
 - **验证边界**：磁盘态已验证；生成速率显示、三击增强等**运行时效果待重启 ZCode 后人工确认**（注入失败也只是 console 报 `[harness-zcode] load failed`，不致命）。备份 `/tmp/app.asar.backup-20261130`（366M；`remove` 本身可逐字节恢复，备份仅双保险）。上游仍只验证 Windows；macOS 侧为本次新验证。
 
+## 2026-11-30 · skills/ 收录首个自研 skill less-is-more
+
+- **执行**：用户点名收录 Childho/less-is-more（少即是多 · 深度简化审计，SKILL.md 单文件）。取发布仓库 HEAD 的 `skills/less-is-more/` 子树 `git archive` 解包入库，与上游逐字节一致、LF；上游 tests/tasks 等开发脚手架不入 Qi。本机已装版（`~/.zcode/skills/less-is-more`）与 HEAD 一致，无需重装。
+- **配套**：生成器新增 `OWN_SKILL_SOURCES`（自研技能行挂母本链接；`tpp_src_line` 泛化为 `src_line` 共用）；SETUP《插件同步流程》新增第 4 步「独立仓库 skill」（只取 `skills/<name>/` 子树覆盖、保 LF、归 `update/skills-*` 分支）；README 收录规则补独立仓库 skill 回流说明。
+- **验证**：dashboard 重生成，less-is-more 行渲染简介（frontmatter description）与母本链接；自研技能计数为 `len(skills)` 结构性得出。
+- **边界**：上游仓库为 private，匿名不可达，回流与安装均需 GitHub 凭据；同步流程第 4 步尚未实际跑过（随月度首跑观察）。
+
 ## 当前状态
 
 - 2026-11-28：`plugins/` 收录首个非 DSH 插件 zcode-tempo（归档其 GitHub 发布版）；dashboard 生成器兼容独立插件包。
@@ -53,5 +60,5 @@
 - 2026-11-24：按用户确认，资产面板新增「核心提示词」，直接读取唯一母版 `global/AGENTS.md`，用于查看、复制和换机恢复；不读取或覆盖本机工具配置。
 
 - 远端 https://github.com/Childho/Qi ；`prompts/` 已收录 9 条（用户陆续提交推送）；dashboard 模块（ADR + 生成器）随本批提交。
-- `skills/` 仍为空（无自研 skill，正常）。
+- `skills/` 已收录首个自研 skill less-is-more（2026-11-30，独立仓库子树归档）。
 - 未做：新机器表验、月度定时任务建立、插件同步/装机首跑（见 todo.md）。
