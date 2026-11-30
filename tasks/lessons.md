@@ -10,3 +10,4 @@
 - **折叠和视觉隐藏用途不同**。折叠面板用 `hidden` 同步移除内容和键盘焦点。窄屏隐藏空表格占位时保留无障碍树中的列关系，并用浏览器的无障碍检查核对。
 - **需求澄清先 grilling 再动手**：本项目 15 项决策里至少 5 项（无适配、单向、密钥模板、白名单、AGENTS 原文入库）与"直觉做法"不同，问清再建避免了返工。
 - **数量断言先数实物，别信口算**：dashboard 验证时凭印象断言"10 条 prompts"，实际 9 条，差点把正确的输出当 bug 去改；写数字断言前先 glob/ls 点一遍。另：PowerShell `-not $h -match 'x'` 因优先级实际是 `(-not $h) -match 'x'`，产出假信号——否定断言用 `!($h.Contains('x'))` 整体括号。
+- **macOS 进程检测勿信完整路径 pgrep**：Electron 应用自重启后主进程命令行可能只剩裸进程名（ZCode 实测：`ps` 显示 `ZCode` 而非 `/Applications/ZCode.app/Contents/MacOS/ZCode`），`pgrep -f "完整路径"` 永远落空 →「等进程退出」类脚本立即放行、在应用运行中抢跑（2026-11-30 装机事故根因）。用 `pgrep -x ZCode` 按进程名精确匹配。另：macOS 改 `app.asar` 必须跟 ad-hoc 重签名，否则应用拒绝启动——Windows 安装器移植到 macOS 时这是最易漏的一步。

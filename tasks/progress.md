@@ -37,6 +37,13 @@
 - **内嵌第三方**：`src/vendor/byte-rax-1.5.23/` 为上游 ByteRax ZCodeBox v1.5.23 的 MIT 代码（LICENSE 随代码保留，插件 README 已声明），属自研源码组成部分，不另记进货单。
 - **验证边界**：未从 Qi 归档目录实际执行 `install.py`（侵入式操作须用户确认并完全退出 ZCode）；安装器可安装性由「与已发布仓库逐字节一致」传递，装机表验列入 todo。
 
+## 2026-11-30 · zcode-tempo 装机（macOS，首次从 Qi 归档安装）
+
+- **执行**：用户点名安装，todo「尚未从 Qi 归档安装过」在本机（macOS arm64，ZCode 桌面 4.0.0）补验。安装器硬校验 `ZCode.exe`，macOS 直接跑必败——写 wrapper（不改动归档母本）复用其内部 `installation_lock` + `manage_archive`；`inspect()` 对 macOS asar 同样通过（`@zcode/desktop` 4.0.0、入口 `out/main/index.js` 一致）。适配配方已回写 SETUP.md 5.2。
+- **macOS 特有一步**：改 asar 破坏代码签名，装后 `codesign --force --deep --sign -` ad-hoc 重签，`--verify --deep --strict` 通过，无隔离属性。
+- **事故与根因**：守候脚本「等 ZCode 退出再装」被 pgrep 完整路径匹配骗过——ZCode 主进程命令行是裸 `ZCode`（Electron 自重启换了 argv[0]），脚本误判已退出、在运行中跑完全程。因安装器原子替换 + 写回校验，事后 `check`（已安装）、运行文件（fa1abb0ec906bc58）齐全、签名严格校验通过，未造成损坏。教训：进程等待用 `pgrep -x ZCode`，勿信完整路径。
+- **验证边界**：磁盘态已验证；生成速率显示、三击增强等**运行时效果待重启 ZCode 后人工确认**（注入失败也只是 console 报 `[harness-zcode] load failed`，不致命）。备份 `/tmp/app.asar.backup-20261130`（366M；`remove` 本身可逐字节恢复，备份仅双保险）。上游仍只验证 Windows；macOS 侧为本次新验证。
+
 ## 当前状态
 
 - 2026-11-28：`plugins/` 收录首个非 DSH 插件 zcode-tempo（归档其 GitHub 发布版）；dashboard 生成器兼容独立插件包。

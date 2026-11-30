@@ -50,7 +50,7 @@
 - 插件运行配置若含密钥（如 qqbot 的 appId/secret）：密钥只写入**本机** profile 配置，向用户索取后回填，绝不写入本仓库。
 - 装完在**新会话**核对插件启用状态与清单版本；对照插件 `package.json` 的 `dsh.compatibility.dshReleases` 与本机 DSH 版本，未验证过的组合要提示用户。
 
-### 5.2 ZCode 桌面插件（仅 Windows + ZCode 桌面客户端）
+### 5.2 ZCode 桌面插件（ZCode 桌面客户端，Windows / macOS）
 
 本节**仅当本机装有 ZCode 桌面客户端时执行**。目前收录：`plugins/zcode-tempo/`（生成速率显示、三击空格草稿增强、空框采纳下一条消息预测；支持范围见其 README）。
 
@@ -59,6 +59,24 @@
 
   ```powershell
   python -X utf8 plugins/zcode-tempo/scripts/install.py install --app-dir '<app-dir>'
+  ```
+
+- **macOS 适配**（2026-11-30 本机实测通过）：安装器硬校验 `ZCode.exe`，macOS 直接跑必败。用 wrapper 绕过目录检查、复用其内部函数（不改动归档母本）：
+
+  ```python
+  import sys; sys.path.insert(0, "plugins/zcode-tempo/scripts")
+  from pathlib import Path
+  import install
+
+  resources = Path("/Applications/ZCode.app/Contents/Resources")
+  with install.installation_lock(resources):
+      install.manage_archive("install", resources / "app.asar", None)  # remove/check 同理
+  ```
+
+  且 macOS 改 `app.asar` 会破坏代码签名（不重签 ZCode 拒绝启动），装/卸后必须 ad-hoc 重签名：
+
+  ```bash
+  codesign --force --deep --sign - /Applications/ZCode.app && codesign --verify --deep --strict /Applications/ZCode.app
   ```
 
 - 幂等与回退：`check` 查看状态、`remove` 卸载（参数同上）；同一安装目录一次只执行一个操作。
@@ -82,7 +100,7 @@
 3. **全局指令**：写入了哪个文件、合并方式；
 4. **MCP**：三个服务器状态、缺哪些密钥；
 5. **定时任务**：是否建立、下次触发时间；
-6. **插件**：DSH 环境——装了哪些（自研/第三方）、启用状态、待回填哪些密钥；ZCode 桌面——zcode-tempo 安装状态与所用 `--app-dir`；其他环境写明"跳过"；
+6. **插件**：DSH 环境——装了哪些（自研/第三方）、启用状态、待回填哪些密钥；ZCode 桌面——zcode-tempo 安装状态与所用 `--app-dir`（macOS 固定为 `/Applications/ZCode.app/Contents`，且需确认已重签名）；其他环境写明"跳过"；
 7. **密钥自检**：确认没有任何密钥被写入本仓库目录。
 
 ## 月度更新流程（定时任务触发的就是这一节）
