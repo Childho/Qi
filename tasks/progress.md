@@ -69,7 +69,39 @@
 - **取法**：taste-skill 仓库约 105 MB，本机网络下 `git clone` 与 sparse checkout 卡住、归档包只有约 30 KB/s。最终用 GitHub API 取文件树，从 raw 逐文件下载（并发不超过 6、按字节数断点续传），按 Git blob SHA-1 校验 1631 个文件后装回。
 - **边界**：两个技能都没实际跑过设计任务；hallmark 的浏览器渲染检查依赖 Node 18+ 与 puppeteer-core，未装未验。上游何时改名未查证（2026-12-04 本地代理未运行）。
 
+## 2026-12-05 · Dashboard 技能速查板块
+
+- **起因与纠正**：用户想在看板里看懂「有哪些技能、什么时候用、怎么用」。grilling 多轮 21 问（结论见 todo.md）。中途用户纠正方向：不该盯着本机装了什么、怎么触发，应该看技能作者在 GitHub 上的介绍。此前沿「本机安装态」长出的触发标签、查漏脚本、调用符号说明全部撤销，经验入 lessons.md。
+- **材料**：直连 GitHub 读了 7 个上游仓库（mattpocock/skills、anthropics/skills、zarazhangrui/frontend-slides、Leonxlnx/taste-skill、Nutlope/hallmark、KKKKhazix/khazix-skills、Childho/less-is-more）。mattpocock 的 `engineering` 20 个 + `productivity` 7 个 = 27 个，与进货单「约 27 个」对上；每个技能都有一页作者文档。本机代理当时没开，`api.github.com` 和 `raw.githubusercontent.com` 可直连。
+- **落地**：新增 `docs/skills-guide.md`（37 条，分五组：工作流 · 工程 20、工作流 · 通用 7、界面设计 4、办公文档 4、收尾与审计 2）。`tools/build-dashboard.py` 新增「技能速查」板块：八步流程条、9 个场景按钮、搜索、两列卡片；点技能名跳到对应卡片。`docs/workflows.md` 只留八步主流程和场景表，两张逐技能表迁出，设计工具链并入场景表，简写 `grill`、`spec` 展开为全名。ADR-0001 追加第 7 条，README、根 AGENTS.md、todo.md 同步；新增 `tools/test-build-dashboard.py`（我主动加的，不在原计划内）。
+- **验证**：
+  - 生成器通过；自测 5 组检查通过，并用 5 处故意破坏确认自测会失败；
+  - 两个独立复核子代理逐条对照作者原文：37 条里「写出作者没说过的」「翻译走样」「说过头」均为 0；16 处在摘要里找不到依据的说法，复核员去文档页其他小节逐一查到了出处；
+  - 浏览器实测（ZCode 内置浏览器，深色模式）：板块展开、搜索三种情况、场景选中 / 切换 / 取消、组合筛选、清除、三处技能名跳转、目录与锚点跳转、键盘操作（Tab + 回车 / 空格）、六种屏宽（320–1280）、禁用脚本可读。
+  - 实测中修掉 3 处：320 像素宽时卡片横向溢出（最小宽度写死）；禁用脚本时技能名看着可点其实没反应；「可点」样式没生效。
+- **验证边界**：浅色模式、Safari / Firefox、Windows 上的面板都没测；`less-is-more` 的上游链接指向私有仓库，其他人打不开。
+
+### 需要用户过目的地方
+
+- **设计类三张卡片各有一行「区别」**：三位作者没有互相比较过，是我把两家作者各自的介绍并排放在一起，行首写了「按两位作者各自的介绍」。不想要可以删。
+- **场景表里的简写**：`grill → prototype → grill → spec → implement` 里的 `grill`、`spec`，我按「场景表都是项目内流程」的理解展开成 `grill-with-docs`、`to-spec`。如果「UI 不确定」那一行指的是 `grill-me`，改回去即可。
+- **你的笔记和作者现在的说法有出入的 9 处**，卡片按作者写，你的原话照抄在「我的用法」行：
+  - `to-spec`：你记「需求明确之后」；作者说唯一条件是活大到一次会话做不完，一次做得完就直接 `implement`。
+  - `to-tickets`：你记「拆成独立可执行任务」；作者说每张票都带阻塞关系，输入也不只 spec。
+  - `wayfinder`：你记「超大型项目」；作者说按会话数分，不按项目大小。
+  - `triage`：你记「GitHub Issue 很多时」；作者说不绑定 GitHub。
+  - `improve-codebase-architecture`：你记「扫描架构问题」；作者只找「浅模块变深」的候选，是体检不是重构。
+  - `grill-with-docs`：你记「项目知识沉淀」；作者说只有术语和过了三道门的决定会落盘。
+  - `hallmark`：你记「最终审查、优化、迭代现有界面」；作者的定位是建新页面，已有设计要点名才动。
+  - `design-taste-frontend`：你记「设计创意与艺术指导」；作者说的是「专业公司网站」。
+  - `handoff`：你记「把当前 Context 压成 Markdown」；作者强调它给的是「可带走」，不是「压缩」。
+- **例句**都是照作者的意思写的中文；作者自己给过自然语言示例的只有 `pdf` 一个。
+- **随迁表移出的一条笔记**：`resolving-merge-conflicts`（处理 merge/rebase conflict）。上游已在 v1.3.0 把它移出并归档，进货单范围「名单以上游为准」，所以它不在速查里。去留见 todo.md。
+- **进货单里 `neat-freak` 的一句用途**是「保持文件结构整洁」，作者现在说的是文档、规则文件、Agent 记忆对齐。卡片按作者写，进货单那一行没动，要不要改由你定。
+
 ## 当前状态
+
+- 2026-12-05：资产面板新增「技能速查」板块，37 条说明以作者在 GitHub 上的介绍为准；生成器自测 `python tools/test-build-dashboard.py`。首版说明未经用户逐条确认，待过目的地方见当日进展。
 
 - 2026-12-02：本机（macOS + ZCode）`~/.zcode/skills/` 已按进货单补齐设计类两个技能，办公四件套刻意不装（会覆盖 ZCode 官方内置插件）；安装名见进货单各行的说明，详见当日进展。
 - 2026-11-28：`plugins/` 收录首个非 DSH 插件 zcode-tempo（归档其 GitHub 发布版）；dashboard 生成器兼容独立插件包。

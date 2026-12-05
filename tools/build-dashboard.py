@@ -3,7 +3,7 @@
 
 设计决策见 docs/adr/0001-dashboard-static-snapshot.md：
   静态快照 / 仅 Qi 仓库数据源 / 健康度=时间视角无红绿灯 / 生成物不入库。
-界面：KARLO 纸墨色系、仓库资产分布、快捷目录和可折叠清单，离线可用。
+界面：KARLO 纸墨色系、仓库资产分布、快捷目录、可折叠清单和技能速查卡片，离线可用。
 
 数据来源与解析规则（进货单是给人读的自由格式 markdown，格式大改时同步改这里）：
   1. skills/            目录即清单；SKILL.md frontmatter 的 description 作简介；
@@ -20,6 +20,11 @@
   6. mcp/mcp.template.json   mcp.servers；env 值中 "<本地填写" 计为待填密钥
   7. tasks/todo.md      `## 当前阶段` 文本 + `## 待办` 的 checklist
   8. global/AGENTS.md   用户级通用全局指令，换机恢复的唯一母版
+  9. docs/skills-guide.md   技能速查：`## 分组` 下是 `### 技能名`，条目由若干 `> 键：值` 行组成
+                        （干什么、什么时候用、例句、上游 必填）。格式不合约定时报错、不出面板，
+                        不悄悄漏掉内容；文件里不许出现本机路径
+  10. docs/workflows.md 标题含「主流程」的有序列表画成流程条，标题含「场景」的表画成场景按钮；
+                        文中出现的技能名要和速查条目对得上才可点击
 
 用法：python tools/build-dashboard.py   （在 Qi 仓库根或任意目录均可，自动定位）
 """
@@ -304,6 +309,131 @@ def collect_plan() -> tuple[dict, datetime | None]:
     return {"stage": stage, "todos": todos}, git_last_commit("tasks/todo.md")
 
 
+# ---------- 技能速查 ----------
+
+GUIDE_FILE = "docs/skills-guide.md"
+FLOW_FILE = "docs/workflows.md"
+GUIDE_KEYS = ("干什么", "什么时候用", "例句", "我的用法", "进货单名", "上游")
+GUIDE_REQUIRED = ("干什么", "什么时候用", "例句", "上游")
+DIFF_KEY = re.compile(r"^和\s+`?([^`]+?)`?\s+的区别$")
+LOCAL_PATH = re.compile(r"/Users/|/Volumes/|[A-Za-z]:\\Users|~/\.", re.I)
+
+
+class GuideError(ValueError):
+    """速查文件不合约定。宁可不出面板，也不悄悄漏掉内容。"""
+
+
+def parse_skill_guide(text: str, source: str = GUIDE_FILE) -> tuple[list[str], list[dict]]:
+    """返回 (开头的说明行, 分组列表)。分组 = {title, entries}，条目 = {name, line, fields, diff}。"""
+    leak = LOCAL_PATH.search(text)
+    if leak:
+        raise GuideError(
+            f"{source} 第 {text.count(chr(10), 0, leak.start()) + 1} 行出现本机路径"
+            f"（{leak.group(0)}），这份文件是公开的"
+        )
+    note: list[str] = []
+    groups: list[dict] = []
+    group = entry = None
+    seen: dict[str, int] = {}
+    for no, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("### "):
+            if group is None:
+                raise GuideError(f"{source} 第 {no} 行：技能条目要放在 `## 分组` 之下")
+            name = line[4:].strip()
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+                raise GuideError(f"{source} 第 {no} 行：技能名「{name}」只能用字母、数字和 . _ -")
+            if name in seen:
+                raise GuideError(f"{source} 第 {no} 行：技能 {name} 重复，第 {seen[name]} 行已有")
+            seen[name] = no
+            entry = {"name": name, "line": no, "fields": {}, "diff": []}
+            group["entries"].append(entry)
+        elif line.startswith("## "):
+            entry, group = None, {"title": line[3:].strip(), "entries": []}
+            groups.append(group)
+        elif line.startswith("#"):
+            if group is not None:
+                kind = (
+                    "一级标题只能有一个，放在文件开头"
+                    if line.startswith("# ")
+                    else "标题只用 `## 分组` 和 `### 技能名` 两级"
+                )
+                raise GuideError(f"{source} 第 {no} 行：{kind}")
+        elif line.startswith(">"):
+            body = line[1:].strip()
+            if entry is None:
+                if group is not None:
+                    raise GuideError(f"{source} 第 {no} 行：说明文字只放文件开头，分组里只放技能条目")
+                if body:
+                    note.append(body)
+                continue
+            key, sep, value = body.partition("：")
+            key, value = key.strip(), value.strip()
+            if not sep or not value:
+                raise GuideError(f"{source} 第 {no} 行：要写成「> 键：内容」，用全角冒号")
+            diff = DIFF_KEY.match(key)
+            if diff:
+                entry["diff"].append((diff.group(1).strip(), value))
+            elif key in GUIDE_KEYS:
+                if key in entry["fields"]:
+                    raise GuideError(f"{source} 第 {no} 行：{entry['name']} 的「{key}」写了两遍")
+                entry["fields"][key] = value
+            else:
+                known = "、".join(GUIDE_KEYS)
+                raise GuideError(f"{source} 第 {no} 行：不认识的键「{key}」，可用：{known}、和 某技能 的区别")
+        else:
+            raise GuideError(f"{source} 第 {no} 行：无法识别，只接受标题和「> 键：内容」")
+    for group in groups:
+        if not group["entries"]:
+            raise GuideError(f"{source}：分组「{group['title']}」下面没有技能")
+        for entry in group["entries"]:
+            for key in GUIDE_REQUIRED:
+                if key not in entry["fields"]:
+                    raise GuideError(f"{source} 第 {entry['line']} 行：{entry['name']} 缺少「{key}」")
+            if not entry["fields"]["上游"].startswith("https://"):
+                raise GuideError(
+                    f"{source} 第 {entry['line']} 行：{entry['name']} 的「上游」要填 https 链接"
+                )
+    return note, groups
+
+
+def collect_skill_guide() -> tuple[list[str], list[dict], datetime | None]:
+    """速查文件不在时返回空，板块显示提示；文件在但格式不对则抛错。"""
+    if not (REPO / GUIDE_FILE).is_file():
+        return [], [], None
+    note, groups = parse_skill_guide(read_text(REPO / GUIDE_FILE))
+    return note, groups, git_last_commit(GUIDE_FILE)
+
+
+def parse_flows(text: str) -> dict:
+    """workflows.md 里标题含「主流程」的有序列表和含「场景」的两列表。"""
+    flows = {"steps": [], "router": "", "scenes": []}
+    bucket = ""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            title = line[3:]
+            bucket = "steps" if "主流程" in title else ("scenes" if "场景" in title else "")
+            continue
+        if not bucket:
+            continue
+        s = line.strip()
+        if bucket == "steps":
+            m = re.match(r"^(\d+)\.\s+\*\*(.+?)\*\*[：:]\s*(.+)$", s)
+            if m:
+                flows["steps"].append(
+                    {"n": int(m.group(1)), "title": m.group(2).strip(), "body": m.group(3).strip()}
+                )
+            elif s and flows["steps"] and not flows["router"]:
+                flows["router"] = s  # 列表后的第一句旁白（ask-matt 路由提示）
+        elif is_table_row(s) and not is_separator_row(s):
+            cells = split_table_row(s)
+            if len(cells) >= 2 and cells[0] != "场景":
+                flows["scenes"].append({"scene": cells[0], "flow": cells[1]})
+    return flows
+
+
 # ---------- 界面 ----------
 
 CSS = """
@@ -365,6 +495,7 @@ code, td, li { overflow-wrap: anywhere }
 [data-category="plugins"] { --category: var(--plugins) }
 [data-category="prompts"] { --category: var(--prompts) }
 [data-category="mcp"] { --category: var(--mcp) }
+[data-category="guide"] { --category: var(--skills) }
 .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
   list-style: none; margin: 10px 0 0; padding: 0 }
 .legend li { display: flex; align-items: center; gap: 8px; padding: 7px 0 2px; font-size: 13px }
@@ -457,6 +588,54 @@ tr.group td { padding: 13px 0 6px; border: 0 }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px;
   margin: 34px 0 26px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px }
 
+/* 技能速查：流程条、场景按钮、搜索和卡片 */
+.guide-note { margin: 10px 0 16px; color: var(--muted) }
+.guide-block { margin: 0 0 14px }
+.guide-label { margin: 0 0 7px; color: var(--muted); font-size: 12px; font-weight: 650 }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0 }
+.steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; max-width: 100%;
+  padding: 5px 10px 5px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper);
+  font-size: 12.5px }
+.step-n { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%;
+  background: var(--forest); color: var(--hero-ink); font: 600 11px/1 var(--mono) }
+.step-title { font-weight: 650 }
+.router { margin: 8px 0 0; color: var(--muted); font-size: 12.5px }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { min-height: 32px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); cursor: pointer; font-size: 12.5px }
+.chip:hover { background: var(--hover); border-color: var(--muted) }
+.chip[aria-pressed="true"] { background: var(--forest); color: var(--hero-ink); border-color: var(--forest) }
+.scene-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0;
+  padding: 9px 12px; border-left: 2px solid var(--accent); background: var(--paper); font-size: 13px }
+.arrow { color: var(--muted) }
+/* 技能名默认是普通文字；脚本给外层容器加上 .is-interactive 后才画成可点的 */
+.skill-link { padding: 0; border: 0; background: none; color: inherit; text-align: inherit; cursor: default;
+  font: 600 12.5px/1.5 var(--mono); text-decoration: none }
+.is-interactive .skill-link { color: var(--accent); cursor: pointer;
+  text-decoration: underline; text-underline-offset: .2em }
+.is-interactive .skill-link:hover { color: var(--focus) }
+.guide-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 14px 0 }
+.guide-search { flex: 1 1 220px; max-width: 360px; min-height: 36px; padding: 4px 12px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 13px }
+.guide-status { margin: 0; color: var(--muted); font-size: 12px }
+.guide-group { margin: 0 0 16px }
+.guide-group:last-child { margin-bottom: 0 }
+.guide-group h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 700 }
+.guide-group h4 span { color: var(--muted); font: 400 12px/1.5 var(--mono) }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 10px;
+  list-style: none; margin: 0; padding: 0 }
+.card { display: flex; flex-direction: column; gap: 6px; padding: 13px 15px 11px; border: 1px solid var(--line);
+  border-radius: 9px; background: var(--paper); scroll-margin-top: var(--jump-offset) }
+.card h5 { margin: 0 0 2px; font: 650 14px/1.4 var(--mono); overflow-wrap: anywhere }
+.card .alias { margin-left: 8px; color: var(--muted); font: 400 11.5px/1.5 var(--sans) }
+.card p { margin: 0; font-size: 13px; line-height: 1.6 }
+.card .label { color: var(--muted); font-size: 12px; font-weight: 650 }
+.card .example { padding-left: 9px; border-left: 2px solid var(--line) }
+.card .mine, .card .diff { color: var(--muted) }
+.card .diff .skill-link { font-weight: 650 }
+.card-foot { display: flex; justify-content: flex-end; margin-top: 2px; font-size: 12px }
+.card.flash { outline: 2px solid var(--accent); outline-offset: 2px }
+
 @media (max-width: 920px) {
   .shell { width: calc(100% - 48px) }
   .workspace { grid-template-columns: 140px minmax(0, 1fr); gap: 22px }
@@ -504,7 +683,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6p
   td.unset { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   td.desc { line-height: 1.55 }
   .toc a { font-size: 12px }
-  .control, .copy { min-height: 44px }
+  .control, .copy, .chip { min-height: 44px }
 }
 """
 
@@ -600,6 +779,78 @@ JS = """
   window.addEventListener('hashchange', openHash);
   syncCurrent();
   openHash();
+})();
+"""
+
+# 技能速查的搜索、场景筛选和跳转。脚本禁用时控件不出，全部卡片可读。
+GUIDEJS = """
+(() => {
+  const root = document.querySelector('#fold-guide');
+  if (!root) return;
+  const cards = [...root.querySelectorAll('.card')];
+  if (!cards.length) return;
+  const groups = [...root.querySelectorAll('.guide-group')];
+  const search = root.querySelector('#guide-search');
+  const reset = root.querySelector('#guide-reset');
+  const status = root.querySelector('#guide-status');
+  const scenes = root.querySelector('#guide-scenes');
+  const chips = scenes ? [...scenes.querySelectorAll('.chip')] : [];
+  const flows = scenes ? [...scenes.querySelectorAll('.scene-flow')] : [];
+  const squash = text => text.toLowerCase().replace(/[\\t\\n\\r ]+/g, '');
+  const haystack = new Map(cards.map(card => [card, squash(card.textContent)]));
+  let scene = null;
+  function apply() {
+    const query = squash(search.value);
+    let shown = 0;
+    for (const card of cards) {
+      const inScene = !scene || card.dataset.scenes.split('|').includes(scene);
+      card.hidden = !(inScene && (!query || haystack.get(card).includes(query)));
+      if (!card.hidden) shown += 1;
+    }
+    for (const group of groups) {
+      group.hidden = ![...group.querySelectorAll('.card')].some(card => !card.hidden);
+    }
+    for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.scene === scene));
+    for (const flow of flows) flow.hidden = flow.dataset.scene !== scene;
+    const filtering = Boolean(query || scene);
+    status.textContent = filtering ? (shown ? `显示 ${shown} 个，共 ${cards.length} 个` : '没有匹配的技能') : '';
+    reset.hidden = !filtering;
+  }
+  // 点流程条或场景里的技能名：清掉筛选，跳到那张卡片。
+  function jump(name) {
+    const card = document.getElementById('skill-' + name);
+    if (!card) return;
+    scene = null;
+    search.value = '';
+    apply();
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
+    card.classList.add('flash');
+    setTimeout(() => card.classList.remove('flash'), 1800);
+  }
+  search.hidden = false;
+  search.addEventListener('input', apply);
+  reset.addEventListener('click', () => {
+    scene = null;
+    search.value = '';
+    apply();
+    search.focus();
+  });
+  // 技能名到这一步才变成可点、可用 Tab 选中的按钮
+  root.classList.add('is-interactive');
+  for (const button of root.querySelectorAll('.skill-link')) {
+    button.tabIndex = 0;
+    button.addEventListener('click', () => jump(button.dataset.skill));
+  }
+  if (scenes) {
+    scenes.hidden = false;
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        scene = chip.dataset.scene === scene ? null : chip.dataset.scene;
+        apply();
+      });
+    }
+  }
 })();
 """
 
@@ -715,6 +966,108 @@ def src_cell(text: str) -> str:
     return '<td class="meta unset">—</td>'
 
 
+def skill_guide_html(note: list[str], groups: list[dict], flows: dict) -> str:
+    """速查板块正文：说明、流程条、场景按钮、搜索和卡片。"""
+    names = {entry["name"] for group in groups for entry in group["entries"]}
+
+    def link(name: str) -> str:
+        return (
+            f'<button type="button" class="skill-link" tabindex="-1" data-skill="{escape(name)}">'
+            f'{escape(name)}</button>'
+        )
+
+    def with_links(text: str) -> str:
+        """反引号里是速查条目里的技能名就画成可点的，其余照代码样式显示。"""
+        def repl(m):
+            name = m.group(1)
+            return link(name) if name in names else f"<code>{escape(name)}</code>"
+        return re.sub(r"`([^`]+)`", repl, escape(text))
+
+    def flow_html(flow: str) -> str:
+        """「a → b」里的技能名画成可点的；对不上条目的（如简写）照原样显示。"""
+        out = []
+        for i, part in enumerate(p.strip() for p in flow.split("→")):
+            if i:
+                out.append('<span class="arrow" aria-hidden="true">→</span>')
+            out.append(link(part) if part in names else f"<span>{escape(part)}</span>")
+        return "".join(out)
+
+    def card(entry: dict) -> str:
+        f = entry["fields"]
+        # 标签后面带全角冒号，和说明文件里「键：内容」的写法一致
+        rows = [
+            f'<p><span class="label">{key}：</span>{plan_text(f[key])}</p>'
+            for key in ("干什么", "什么时候用")
+        ]
+        if "我的用法" in f:
+            rows.append(f'<p class="mine"><span class="label">我的用法：</span>{plan_text(f["我的用法"])}</p>')
+        rows.append(f'<p class="example"><span class="label">例句：</span>{plan_text(f["例句"])}</p>')
+        for other, text in entry["diff"]:
+            name = link(other) if other in names else escape(other)
+            rows.append(f'<p class="diff"><span class="label">和 {name} 的区别：</span>{plan_text(text)}</p>')
+        alias = f'<span class="alias">进货单名 {escape(f["进货单名"])}</span>' if "进货单名" in f else ""
+        return (
+            f'<li class="card" id="skill-{escape(entry["name"])}" tabindex="-1" '
+            f'data-scenes="{"|".join(scenes_of[entry["name"]])}">'
+            f'<h5>{escape(entry["name"])}{alias}</h5>{"".join(rows)}'
+            f'<div class="card-foot">{ext_link(f["上游"], "作者介绍")}</div></li>'
+        )
+
+    scenes_of: dict[str, list[str]] = {name: [] for name in names}
+    for s in flows["scenes"]:
+        for name in (p.strip() for p in s["flow"].split("→")):
+            if name in scenes_of and s["scene"] not in scenes_of[name]:
+                scenes_of[name].append(s["scene"])
+
+    steps = "".join(
+        f'<li><span class="step-n" aria-hidden="true">{s["n"]}</span>'
+        f'<span class="step-title">{escape(s["title"])}</span>'
+        f'<span class="step-body">{with_links(s["body"])}</span></li>'
+        for s in flows["steps"]
+    )
+    router = f'<p class="router">{with_links(flows["router"])}</p>' if flows["router"] else ""
+    chips = "".join(
+        f'<button type="button" class="chip" data-scene="{escape(s["scene"])}" aria-pressed="false">'
+        f'{escape(s["scene"])}</button>'
+        for s in flows["scenes"]
+    )
+    scene_flows = "".join(
+        f'<p class="scene-flow" data-scene="{escape(s["scene"])}" hidden>{flow_html(s["flow"])}</p>'
+        for s in flows["scenes"]
+    )
+
+    has_flows = bool(flows["steps"] or flows["scenes"])
+    note_html = ""
+    if note or has_flows:
+        origin = (
+            ' 流程和场景出自 <a href="docs/workflows.md"><code>docs/workflows.md</code></a>。'
+            if has_flows else ""
+        )
+        note_html = f'<p class="guide-note">{plan_text(" ".join(note))}{origin}</p>'
+    blocks = []
+    if steps:
+        blocks.append(
+            f'<div class="guide-block"><p class="guide-label">主流程</p><ol class="steps">{steps}</ol>{router}</div>'
+        )
+    if flows["scenes"]:
+        blocks.append(
+            '<div class="guide-block" id="guide-scenes" hidden><p class="guide-label">我想做…</p>'
+            f'<div class="chips">{chips}</div>{scene_flows}</div>'
+        )
+    blocks.append(
+        '<div class="guide-tools"><input type="search" class="guide-search" id="guide-search" '
+        'placeholder="搜索技能名或用途" aria-label="搜索技能" hidden>'
+        '<button type="button" class="control" id="guide-reset" hidden>清除筛选</button>'
+        '<p class="guide-status" id="guide-status" aria-live="polite"></p></div>'
+    )
+    body = "".join(
+        f'<div class="guide-group"><h4>{escape(g["title"])}<span>{len(g["entries"])} 个</span></h4>'
+        f'<ul class="cards">{"".join(card(entry) for entry in g["entries"])}</ul></div>'
+        for g in groups
+    )
+    return f'<div class="guide">{note_html}{"".join(blocks)}{body}</div>'
+
+
 def render() -> str:
     now = datetime.now(timezone.utc)
     skills, t_skills = collect_own_skills()
@@ -727,6 +1080,7 @@ def render() -> str:
     t_core = git_last_commit("global/AGENTS.md")
     mcp, t_mcp = collect_mcp()
     plan, t_plan = collect_plan()
+    guide_note, guide_groups, t_guide = collect_skill_guide()
     repo_last = git_last_commit()
 
     # 第三方 skills：分组行挂组级来源；行级来源只在不同于组时以小字挂在名称下
@@ -811,6 +1165,13 @@ def render() -> str:
         + "</ul>"
     )
 
+    if guide_groups:
+        guide_body = skill_guide_html(
+            guide_note, guide_groups, parse_flows(read_text(REPO / FLOW_FILE))
+        )
+    else:
+        guide_body = '<p class="empty">未找到 <code>docs/skills-guide.md</code>，补上后重新生成面板即可查看。</p>'
+
     def section(sid: str, category: str, title: str, count: int, when_dt: datetime | None, body: str) -> str:
         change = f"变更 {rel_html(when_dt)}" if when_dt else "未提交"
         return (
@@ -826,6 +1187,7 @@ def render() -> str:
     sections = [
         ("skills", "skills", "自研技能", len(skills), t_skills, skills_body),
         ("tp-skills", "skills", "第三方技能", tp_count, t_tp, table_html(["名称", "用途"], tp_rows)),
+        ("guide", "guide", "技能速查", sum(len(g["entries"]) for g in guide_groups), t_guide, guide_body),
         ("plugins", "plugins", "自研插件", len(plugins), t_plugins, plugins_body),
         ("tp-plugins", "plugins", "第三方插件", len(tpp), t_tpp, tpp_body),
         ("prompts", "prompts", "常用提示词", len(prompts), t_prompts, prompts_body),
@@ -897,14 +1259,19 @@ def render() -> str:
 <footer><span>数据来自 Qi 仓库的本地快照</span><span>重新生成 <code>python tools/build-dashboard.py</code></span></footer>
 </div>
 <div id="copy-status" class="sr-only" role="status"></div>
-<script>{JS}</script><script>{COPYJS}</script>
+<script>{JS}</script><script>{GUIDEJS}</script><script>{COPYJS}</script>
 </body></html>"""
 
 
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):  # Windows 控制台默认 GBK，避免中文乱码
         sys.stdout.reconfigure(encoding="utf-8")
-    html = render()
+        sys.stderr.reconfigure(encoding="utf-8")
+    try:
+        html = render()
+    except GuideError as exc:
+        print(f"技能速查文件有误，面板未生成：{exc}", file=sys.stderr)
+        return 1
     OUT.write_text(html, encoding="utf-8")
     print(f"已生成 {OUT}（{OUT.stat().st_size / 1024:.1f} KB）")
     return 0
