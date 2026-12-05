@@ -11,3 +11,4 @@
 - **需求澄清先 grilling 再动手**：本项目 15 项决策里至少 5 项（无适配、单向、密钥模板、白名单、AGENTS 原文入库）与"直觉做法"不同，问清再建避免了返工。
 - **数量断言先数实物，别信口算**：dashboard 验证时凭印象断言"10 条 prompts"，实际 9 条，差点把正确的输出当 bug 去改；写数字断言前先 glob/ls 点一遍。另：PowerShell `-not $h -match 'x'` 因优先级实际是 `(-not $h) -match 'x'`，产出假信号——否定断言用 `!($h.Contains('x'))` 整体括号。
 - **macOS 进程检测勿信完整路径 pgrep**：Electron 应用自重启后主进程命令行可能只剩裸进程名（ZCode 实测：`ps` 显示 `ZCode` 而非 `/Applications/ZCode.app/Contents/MacOS/ZCode`），`pgrep -f "完整路径"` 永远落空 →「等进程退出」类脚本立即放行、在应用运行中抢跑（2026-11-30 装机事故根因）。用 `pgrep -x ZCode` 按进程名精确匹配。另：macOS 改 `app.asar` 必须跟 ad-hoc 重签名，否则应用拒绝启动——Windows 安装器移植到 macOS 时这是最易漏的一步。
+- **进货单里的名字不等于触发名，以已装 `SKILL.md` 头部的 `name` 为准**：上游会改名或合并技能——nutlope/hallmark 现在只有 `hallmark`（v2.0.0），进货单原记的安装名 `impeccable` / `impeccable-design-polish` 已无对应物；Leonxlnx/taste-skill 的目录叫 `skills/taste-skill/`，触发名却是 `design-taste-frontend`。安装和月度更新时逐个读已装技能的 `name`，与进货单对不上就回写那一行；否则下次核对会误判缺装，用户按旧名也找不到（2026-12-02 装机，2026-12-04 暴露）。

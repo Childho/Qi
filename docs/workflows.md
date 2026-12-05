@@ -58,10 +58,6 @@
 | resolving-merge-conflicts | 处理 merge/rebase conflict |
 | wizard | 有些步骤必须人类点网页、填 secret 时，生成交互式 Bash Wizard |
 
-## 框架策略
-
-主用 **Matt Skills**，彻底取消 Superpowers 的框架控制，只抽取其 4 个 skill 作为独立插件（`systematic-debugging`、`verification-before-completion`、`requesting-code-review`、`receiving-code-review`，理由见 `third-party.md`）。
-
 ## 设计工具链
 
-`frontend-design`（官方，最好的前端设计工具）→ `taste`（独特视觉风格的艺术指导）→ `impeccable`/hallmark（最终审查与质量控制）。
+`frontend-design`（官方，最好的前端设计工具）→ `taste`（触发名 `design-taste-frontend`，独特视觉风格的艺术指导）→ `hallmark`（进货单名 impeccable，最终审查与质量控制；用在已有界面上要点名，如 `hallmark audit <path>` 只出报告、`hallmark redesign <path>` 重做并保留内容与接线）。

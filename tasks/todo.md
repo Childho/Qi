@@ -58,11 +58,10 @@
 
 ## 待办 / 后续方向
 
-- [ ] **新机器表验**：换机时首次按 SETUP.md 走一遍，暴露说明书盲区并回写修正。
+- [ ] **新机器表验**：换机时首次按 SETUP.md 走一遍，暴露说明书盲区并回写修正。2026-12-02 在 macOS + ZCode 上跑过第 1–2 步（见 progress.md），盲区三处：进货单安装名与上游脱节（已回写）；SETUP 的「克隆上游仓库」对大仓库在本机网络下走不通，缺替代取法；ZCode 上办公四件套会覆盖官方内置插件，SETUP 未写明默认装不装。后两处待定。
 - [ ] **插件同步流程首跑观察**：首次（手动或月度触发）执行《插件同步流程》后，检查 profile 遍历、link 母本定位、PR 流程是否顺畅。
-- [ ] **插件装机表验**：换机时按 SETUP.md 第 5 步从 `plugins/` 目录 `install_bundle`，验证 karlo-calm 在新 profile 上可用（本次未实际从 Qi 目录重装，装的是开发母本 link）；zcode-tempo 的 Qi 归档装机已于 2026-11-30 在 macOS 本机完成（含 macOS 适配，见 progress；运行时效果待重启确认），Windows 侧仍待换机表验。
+- [ ] **插件装机表验**：换机时按 SETUP.md 第 5 步从 `plugins/` 目录 `install_bundle`，验证 karlo-calm 在新 profile 上可用（本次未实际从 Qi 目录重装，装的是开发母本 link）；zcode-tempo 的 Windows 侧仍待换机表验。本机 macOS 已恢复官方更新，增强版已备份，见 2026-12-01 进展。
 - [ ] **月度更新首跑观察**：首次定时任务触发后，检查 PR 流程是否顺畅（尤其非 gh 环境的手动开 PR 退化路径）。
 - [ ] **首次月度定时任务尚未建立**：需在本机（Qi 仓库所在 workspace）按 SETUP.md 第 5 步建每月自动化。
 - [ ] **同步流程 skill 回流首跑观察**：《插件同步流程》第 4 步（独立仓库 skill，less-is-more）首次执行时验证子树覆盖与分支归属是否顺畅。
-- [ ] 进货单目前 7 组；`~/.agents/skills` 里还有 30+ 未溯源的第三方 skill（feishu 全家桶、股票分析、电商类等），用户未点名收录，待其试用认可后补入 third-party.md。
-- [ ] 可选：Superpowers 4 个精选 skill 的上游目录名核对（obra/superpowers，安装时以 skills/ 实际为准）。
+- [ ] 进货单目前 6 组；`~/.agents/skills` 里还有 30+ 未溯源的第三方 skill（feishu 全家桶、股票分析、电商类等），用户未点名收录，待其试用认可后补入 third-party.md。

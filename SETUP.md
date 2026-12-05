@@ -61,24 +61,7 @@
   python -X utf8 plugins/zcode-tempo/scripts/install.py install --app-dir '<app-dir>'
   ```
 
-- **macOS 适配**（2026-11-30 本机实测通过）：安装器硬校验 `ZCode.exe`，macOS 直接跑必败。用 wrapper 绕过目录检查、复用其内部函数（不改动归档母本）：
-
-  ```python
-  import sys; sys.path.insert(0, "plugins/zcode-tempo/scripts")
-  from pathlib import Path
-  import install
-
-  resources = Path("/Applications/ZCode.app/Contents/Resources")
-  with install.installation_lock(resources):
-      install.manage_archive("install", resources / "app.asar", None)  # remove/check 同理
-  ```
-
-  且 macOS 改 `app.asar` 会破坏代码签名（不重签 ZCode 拒绝启动），装/卸后必须 ad-hoc 重签名：
-
-  ```bash
-  codesign --force --deep --sign - /Applications/ZCode.app && codesign --verify --deep --strict /Applications/ZCode.app
-  ```
-
+- **macOS**：本机优先保留 ZCode 的官方签名和内置更新，跳过当前版本 zcode-tempo 的安装。4.0.0 的安装方法会改写应用包并替换开发者签名，导致更新器拒绝安装下一版。2026-12-01 恢复官方 4.0.0 后，已从应用内成功升级到 4.1.2。插件源码继续保存在 Qi。
 - 幂等与回退：`check` 查看状态、`remove` 卸载（参数同上）；同一安装目录一次只执行一个操作。
 - 若装有上游 ByteRax ZCodeBox 原版状态栏插件，先按其流程卸载（安装器会检查并拦截冲突）。
 - 装完重启 ZCode 生效；客户端升级后先 `check` 确认支持版本，再按需重装。
@@ -100,7 +83,7 @@
 3. **全局指令**：写入了哪个文件、合并方式；
 4. **MCP**：三个服务器状态、缺哪些密钥；
 5. **定时任务**：是否建立、下次触发时间；
-6. **插件**：DSH 环境——装了哪些（自研/第三方）、启用状态、待回填哪些密钥；ZCode 桌面——zcode-tempo 安装状态与所用 `--app-dir`（macOS 固定为 `/Applications/ZCode.app/Contents`，且需确认已重签名）；其他环境写明"跳过"；
+6. **插件**：DSH 环境——装了哪些（自研/第三方）、启用状态、待回填哪些密钥；ZCode 桌面——Windows 记录 zcode-tempo 安装状态和目录，macOS 按 5.2 记录是否保留了官方签名；其他环境写明"跳过"；
 7. **密钥自检**：确认没有任何密钥被写入本仓库目录。
 
 ## 月度更新流程（定时任务触发的就是这一节）

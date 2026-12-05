@@ -51,8 +51,27 @@
 - **验证**：dashboard 重生成，less-is-more 行渲染简介（frontmatter description）与母本链接；自研技能计数为 `len(skills)` 结构性得出。
 - **边界**：上游仓库为 private，匿名不可达，回流与安装均需 GitHub 凭据；同步流程第 4 步尚未实际跑过（随月度首跑观察）。
 
+## 2026-12-01 · ZCode 恢复官方更新
+
+11 月 30 日安装 zcode-tempo 后，4.0.0 的临时签名导致 macOS 更新器拒绝 4.1.2。按用户选择备份了增强版，恢复官方 4.0.0，通过「重启以更新」成功升到 4.1.2。重启后检查更新显示本机与服务端版本一致。当前 Mac 停用增强组件，安装说明已同步。
+
+## 2026-12-02 · 进货单停用 Superpowers 精选
+
+- **执行**：按收录规则「停用：删除对应行」处理——third-party.md 删除 Superpowers 精选整节（obra/superpowers，4 个 skill），进货单 7 组减为 6 组；docs/workflows.md 的「框架策略」节整体删除（该节唯一内容即 Superpowers 框架取舍）；todo.md 删除对应的可选目录名核对项。a178886 的历史记录不改。
+- **边界**：4 个 skill（systematic-debugging 等）本就未安装到任何 harness（`~/.zcode` / `~/.claude` / `~/.agents` 均查过），无本机卸载动作。
+
+## 2026-12-02 · ZCode 用户级技能补齐（macOS）
+
+- **核对**：按 SETUP 第 1–2 步把 `skills/` 与进货单对照 `~/.zcode/skills/`。已在本机：less-is-more（12-01 版含 `references/`，比仓库归档新，未降级）、mattpocock 全集 27 个（目录齐全，未比对内容版本）、frontend-design；neat-freak、frontend-slides 是指向 `~/.claude/skills/` 的软链。
+- **新装 2 个**：`design-taste-frontend`（进货单名 `taste`，Leonxlnx/taste-skill@952435f，取 `skills/taste-skill/`）、`hallmark`（进货单名 `impeccable`，nutlope/hallmark@04977e1，v2.0.0，取 `skills/hallmark/`）。ZCode 均已识别，2026-12-04 在新会话里实测可调用。
+- **安装名与进货单脱节**：上游当前只有 `hallmark` 一个技能，进货单原记的安装名 `impeccable` / `impeccable-design-polish` 在已装文件里没有对应物。2026-12-04 回写 third-party.md 两行（taste、impeccable）和 docs/workflows.md 设计工具链一节，经验入 lessons.md。
+- **刻意未装**：`docx` / `pdf` / `pptx` / `xlsx`。ZCode 官方内置插件已提供同名技能，`~/.zcode/skills/` 优先级更高，装入会覆盖官方版。
+- **取法**：taste-skill 仓库约 105 MB，本机网络下 `git clone` 与 sparse checkout 卡住、归档包只有约 30 KB/s。最终用 GitHub API 取文件树，从 raw 逐文件下载（并发不超过 6、按字节数断点续传），按 Git blob SHA-1 校验 1631 个文件后装回。
+- **边界**：两个技能都没实际跑过设计任务；hallmark 的浏览器渲染检查依赖 Node 18+ 与 puppeteer-core，未装未验。上游何时改名未查证（2026-12-04 本地代理未运行）。
+
 ## 当前状态
 
+- 2026-12-02：本机（macOS + ZCode）`~/.zcode/skills/` 已按进货单补齐设计类两个技能，办公四件套刻意不装（会覆盖 ZCode 官方内置插件）；安装名见进货单各行的说明，详见当日进展。
 - 2026-11-28：`plugins/` 收录首个非 DSH 插件 zcode-tempo（归档其 GitHub 发布版）；dashboard 生成器兼容独立插件包。
 - 2026-11-24：重做资产面板。首屏汇总仓库资产并展示分布，清单支持宽窄屏阅读和吸顶跳转。修复直接访问章节链接仍处于折叠状态、折叠内容仍可被键盘聚焦的问题。
 - 2026-11-24：浏览器本地文件模式验收通过。覆盖 320–1440 像素布局、明暗模式、键盘跳转、折叠记忆、无网络及禁用脚本阅读。复制的主路径、回退及失败提示通过浏览器拦截核对，系统剪贴板未写入。此前的 `.scratch/cp-loop.js` 对应旧版复制实现。
