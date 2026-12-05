@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dashboard 生成器的自测，重点是「技能速查」的解析、校验和渲染。
+"""dashboard 生成器的自测，重点是「技能」板块：速查文件的解析、校验、和进货单的对账、渲染。
 
 用法：python tools/test-build-dashboard.py   （退出码 0 = 全部通过）
 
@@ -27,172 +27,260 @@ def load_generator():
 GOOD = """# 技能速查
 
 > 说明一行。
-> 说明两行。
 
-## 工作流
-### to-spec
-> 干什么：把对话整理成 **spec**（规格说明）。
-> 什么时候用：需求定了以后。
-> 例句：to-spec 把刚才聊的写成 spec
-> 我的用法：需求明确之后
-> 和 implement 的区别：只写文档。
-> 和 `to-tickets` 的区别：它拆任务。
-> 上游：https://github.com/mattpocock/skills/blob/main/docs/engineering/to-spec.md
+## 写代码
+### suite
+> 进货单名：suite 全集
+> 干什么：一套流程技能
+> 什么时候用：做项目的时候
+> 怎么说：suite 从哪开始
+> 常规顺序：先问清 `ask` → 再动手 `build` / `plan`
+> 遇到 小活：`ask` → `build`
+> 遇到 大活：`plan` → `build`
+> 上游：https://example.com/suite
+#### ask
+> 干什么：把需求问清楚
+> 上游：https://example.com/ask
+#### build
+> 干什么：把代码写出来
+#### plan
+> 干什么：画地图
 
-### implement
-> 干什么：照着 spec 写代码
-> 什么时候用：开始写代码
-> 例句：implement 把这张票做完
-> 进货单名：impl
-> 上游：https://example.com/implement
-
-## 自研
-### less-is-more
-> 干什么：审计
-> 什么时候用：任何时候
-> 例句：less-is-more 审计当前项目
-> 上游：https://example.com/lim
+## 办公
+### single
+> 干什么：处理文档
+> 什么时候用：有文档的时候
+> 怎么说：帮我把这份文档整理一下
+> 上游：https://example.com/single
+#### build
+> 干什么：另一个技能里同名的子技能
 """
 
-TO_SPEC_UPSTREAM = "> 上游：https://github.com/mattpocock/skills/blob/main/docs/engineering/to-spec.md\n"
+SCENES = """# 工作流手册
+
+## 场景 × 推荐 Flow
+
+| 场景 | 推荐 Flow |
+|---|---|
+| 做界面 | `suite` → `single` |
+| 改一改 | `ask` → `single` |
+"""
 
 
-def expect_error(bd, text, *words):
+def expect_error(bd, text, *words, groups=None):
     try:
-        bd.parse_skill_guide(text, "test.md")
+        if groups is None:
+            bd.parse_skill_guide(text, "test.md")
+        else:
+            bd.parse_scenes(text, groups, "test.md")
     except bd.GuideError as exc:
         assert all(word in str(exc) for word in words), f"报错信息对不上：{exc!r} 里找不到 {words}"
         return
     raise AssertionError(f"应当报错却没有报：{words}")
 
 
-def scenes_of(flows, name):
-    """某个技能出现在哪些场景里（按场景表顺序）。"""
-    return [s["scene"] for s in flows["scenes"] if name in [p.strip() for p in s["flow"].split("→")]]
-
-
 def test_parse(bd):
     note, groups = bd.parse_skill_guide(GOOD, "test.md")
-    assert note == ["说明一行。", "说明两行。"], note
-    assert [g["title"] for g in groups] == ["工作流", "自研"]
-    assert [e["name"] for e in groups[0]["entries"]] == ["to-spec", "implement"]
-    first = groups[0]["entries"][0]
-    assert first["line"] == 7, first
-    assert first["diff"] == [("implement", "只写文档。"), ("to-tickets", "它拆任务。")], first["diff"]
-    assert first["fields"]["干什么"] == "把对话整理成 **spec**（规格说明）。"
-    assert "进货单名" in groups[0]["entries"][1]["fields"] and "进货单名" not in first["fields"]
+    assert note == ["说明一行。"], note
+    assert [g["title"] for g in groups] == ["写代码", "办公"]
+    suite, single = groups[0]["entries"][0], groups[1]["entries"][0]
+    assert suite["name"] == "suite" and suite["line"] == 6
+    assert suite["fields"] == {
+        "进货单名": "suite 全集", "干什么": "一套流程技能", "什么时候用": "做项目的时候",
+        "怎么说": "suite 从哪开始", "上游": "https://example.com/suite",
+    }
+    assert suite["normal"] == {"line": 11, "steps": [
+        {"label": "先问清", "names": ["ask"]}, {"label": "再动手", "names": ["build", "plan"]}]}
+    assert [(c["label"], c["line"], [s["names"] for s in c["steps"]]) for c in suite["cases"]] == [
+        ("小活", 12, [["ask"], ["build"]]), ("大活", 13, [["plan"], ["build"]])]
+    assert [(s["name"], s["line"], s["fields"]) for s in suite["subs"]] == [
+        ("ask", 15, {"干什么": "把需求问清楚", "上游": "https://example.com/ask"}),
+        ("build", 18, {"干什么": "把代码写出来"}),
+        ("plan", 20, {"干什么": "画地图"}),
+    ]
+    assert single["normal"] is None and single["cases"] == []
+    assert "进货单名" not in single["fields"]
+    assert [s["name"] for s in single["subs"]] == ["build"], "子技能只在同一个技能内不许重名"
+    # 有子技能的技能可以不写「怎么说」
+    bd.parse_skill_guide(GOOD.replace("> 怎么说：suite 从哪开始\n", ""), "test.md")
+    # 字数刚好卡在上限：通过
+    bd.parse_skill_guide(
+        GOOD.replace("处理文档", "字" * 30).replace("有文档的时候", "字" * 40)
+        .replace("把需求问清楚", "字" * 25).replace("一套流程技能", "字 字" * 15),
+        "test.md",
+    )
 
 
 def test_parse_errors(bd):
-    expect_error(bd, GOOD.replace(TO_SPEC_UPSTREAM, ""), "第 7 行", "to-spec", "缺少「上游」")
-    expect_error(bd, GOOD.replace("> 干什么：审计\n", ""), "缺少「干什么」")
-    expect_error(bd, GOOD + "> 颜色：红\n", "不认识的键「颜色」")
-    expect_error(bd, GOOD.replace("> 干什么：审计", "> 干什么：审计 /Users/x/y"), "本机路径", "/Users/")
-    expect_error(bd, GOOD.replace("> 干什么：审计", "> 干什么：审计 ~/.zcode"), "本机路径")
-    expect_error(bd, GOOD.replace("> 干什么：审计", "> 干什么：审计 C:\\Users\\x"), "本机路径")
-    expect_error(bd, GOOD + "\n### to-spec\n> 干什么：a\n> 什么时候用：b\n> 例句：c\n> 上游：https://e.com\n", "重复")
-    expect_error(bd, GOOD + "\n### To Spec\n> 干什么：a\n> 什么时候用：b\n> 例句：c\n> 上游：https://e.com\n", "只能用字母")
-    expect_error(bd, GOOD.replace("> 干什么：审计", "> 干什么:审计"), "全角冒号")
-    expect_error(bd, "### orphan\n> 干什么：a\n> 什么时候用：b\n> 例句：c\n> 上游：https://e.com\n", "## 分组")
-    expect_error(bd, GOOD.replace("https://example.com/lim", "http://example.com/lim"), "https")
+    expect_error(bd, GOOD.replace("> 上游：https://example.com/suite\n", ""), "第 6 行", "suite", "缺少「上游」")
+    expect_error(bd, GOOD.replace("> 什么时候用：有文档的时候\n", ""), "第 24 行", "single", "缺少「什么时候用」")
+    # single 有子技能，删掉子技能后「怎么说」就成了必填
+    expect_error(bd, GOOD.replace("> 怎么说：帮我把这份文档整理一下\n", "")
+                  + "### bare\n> 干什么：a\n> 什么时候用：b\n> 上游：https://e.com\n", "bare", "「怎么说」")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么：处理文档\n> 我的用法：随手用"), "不认识的键「我的用法」")
+    expect_error(bd, GOOD.replace("> 干什么：画地图", "> 干什么：画地图\n> 什么时候用：画的时候"), "子技能 plan", "不认识的键「什么时候用」")
+    expect_error(bd, GOOD.replace("#### plan\n> 干什么：画地图\n", "#### plan\n"), "第 20 行", "子技能 plan", "缺少「干什么」")
+    expect_error(bd, GOOD.replace("#### plan\n", "#### plan\n> 干什么：a\n> 干什么：b\n"), "写了两遍")
+    expect_error(bd, GOOD.replace("## 写代码\n### suite", "## 写代码\n#### 孤儿\n### suite"), "子技能要写在某个技能条目之下")
+    expect_error(bd, GOOD.replace("#### plan\n", "#### single\n> 干什么：和技能重名\n#### plan\n"), "子技能 single", "重名")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么：审计 /Users/x/y"), "本机路径", "/Users/")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么：审计 ~/.zcode"), "本机路径")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么：审计 C:\\Users\\x"), "本机路径")
+    expect_error(bd, GOOD + "\n### single\n> 干什么：a\n> 什么时候用：b\n> 怎么说：c\n> 上游：https://e.com\n", "重复")
+    expect_error(bd, GOOD.replace("#### build", "#### Build Skills"), "只能用字母")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么:处理文档"), "全角冒号")
+    expect_error(bd, "### orphan\n> 干什么：a\n", "## 分组")
+    expect_error(bd, GOOD.replace("https://example.com/single", "http://example.com/single"), "https")
+    expect_error(bd, GOOD.replace("https://example.com/ask", "http://example.com/ask"), "子技能 ask", "https")
     expect_error(bd, GOOD + "\n## 空分组\n", "空分组", "下面没有技能")
     expect_error(bd, GOOD + "\n这是一行散落的文字\n", "无法识别")
-    expect_error(bd, GOOD.replace("> 干什么：审计", "> 干什么：审计\n> 干什么：再来一遍"), "写了两遍")
-    expect_error(bd, GOOD.replace("## 自研\n### less-is-more", "## 自研\n> 放错位置的说明\n### less-is-more"), "只放文件开头")
-    expect_error(bd, GOOD.replace("## 自研\n", "## 自研\n#### 四级标题\n"), "两级")
-    expect_error(bd, GOOD.replace("## 自研\n", "## 自研\n# 又一个一级标题\n"), "一级标题只能有一个")
+    expect_error(bd, GOOD.replace("> 干什么：处理文档", "> 干什么：处理文档\n> 干什么：再来一遍"), "写了两遍")
+    expect_error(bd, GOOD.replace("## 办公\n", "## 办公\n> 放错位置的说明\n"), "只放文件开头")
+    expect_error(bd, GOOD.replace("## 办公\n", "## 办公\n##### 五级标题\n"), "只用到")
+    expect_error(bd, GOOD.replace("## 办公\n", "## 办公\n# 又一个一级标题\n"), "一级标题只能有一个")
+    # 字数上限
+    expect_error(bd, GOOD.replace("处理文档", "字" * 31), "「干什么」31 字，超过 30 字")
+    expect_error(bd, GOOD.replace("有文档的时候", "字" * 41), "「什么时候用」41 字，超过 40 字")
+    expect_error(bd, GOOD.replace("把需求问清楚", "字" * 26), "子技能 ask", "「干什么」26 字，超过 25 字")
+    # 流程
+    expect_error(bd, GOOD.replace("先问清 `ask`", "先问清 `nope`"), "第 11 行", "「常规顺序」", "nope 不是")
+    expect_error(bd, GOOD.replace("`ask` → `build`", "`ask` → `nope`"), "「遇到 小活」", "nope 不是")
+    expect_error(bd, GOOD.replace("> 上游：https://example.com/single", "> 遇到 试试：`plan`\n> 上游：https://example.com/single"),
+                 "plan 不是", "子技能")
+    expect_error(bd, GOOD.replace("先问清 `ask`", "先问清 `ask` 再问一遍"), "说明放在技能名前面")
+    expect_error(bd, GOOD.replace("`build` / `plan`", "`build` 和 `plan`"), "用 / 隔开")
+    expect_error(bd, GOOD.replace("先问清 `ask`", "先问清 `ask"), "反引号要成对")
+    expect_error(bd, GOOD.replace("先问清 `ask`", "先问清 `   `"), "反引号里要写技能名")
+    expect_error(bd, GOOD.replace("先问清 `ask` → 再动手", "先问清 `ask` → → 再动手"), "空步骤")
+    expect_error(bd, GOOD.replace("> 遇到 小活：", "> 遇到："), "「遇到」后面要写情况")
+    expect_error(bd, GOOD.replace("> 遇到 大活：", "> 遇到 小活："), "「遇到 小活」写了两遍")
+    expect_error(bd, GOOD.replace("> 上游：https://example.com/suite", "> 常规顺序：`ask`"), "「常规顺序」写了两遍")
 
 
-def test_flows(bd, flows):
-    assert [s["n"] for s in flows["steps"]] == list(range(1, len(flows["steps"]) + 1)), flows["steps"]
-    assert all(s["title"] and s["body"] for s in flows["steps"])
-    assert flows["scenes"] and all(s["scene"] and "→" in s["flow"] for s in flows["scenes"]), flows["scenes"]
-    assert len({s["scene"] for s in flows["scenes"]}) == len(flows["scenes"]), "场景名重复"
-    for s in flows["scenes"]:
-        assert [p.strip() for p in s["flow"].split("→")] == [p for p in (x.strip() for x in s["flow"].split("→")) if p], s
+def test_scenes(bd, groups):
+    scenes = bd.parse_scenes(SCENES, groups, "test.md")
+    assert [(s["scene"], s["entries"], [x["names"] for x in s["steps"]]) for s in scenes] == [
+        ("做界面", ["single", "suite"], [["suite"], ["single"]]),
+        ("改一改", ["single", "suite"], [["ask"], ["single"]]),
+    ]
+    expect_error(bd, SCENES.replace("`suite` → `single`", "`ask` → `plan`"), "只记跨技能", groups=groups)
+    expect_error(bd, SCENES.replace("`suite` → `single`", "`build` → `single`"), "重名", groups=groups)
+    expect_error(bd, SCENES.replace("`suite` → `single`", "`nope` → `single`"), "不是速查里的技能", groups=groups)
+    expect_error(bd, SCENES.replace("| 做界面 | `suite` → `single` |", "| 做界面 |"), "两列", groups=groups)
 
 
-def test_render(bd, note, groups, flows):
-    names = {e["name"] for g in groups for e in g["entries"]}
-    html = bd.skill_guide_html(note, groups, flows)
-    # 卡片：条数、id、标签带全角冒号、进货单名、作者介绍链接
-    assert html.count('<li class="card"') == sum(len(g["entries"]) for g in groups)
-    for n in sorted(names):
-        assert f'<li class="card" id="skill-{n}"' in html, n
-    assert '<p><span class="label">干什么：</span>把对话整理成 <strong>spec</strong>（规格说明）。</p>' in html
-    assert '<span class="label">我的用法：</span>需求明确之后</p>' in html
-    assert '<span class="label">和 to-tickets 的区别：</span>它拆任务。</p>' in html
-    assert '<span class="alias">进货单名 impl</span>' in html
-    assert 'href="https://example.com/lim" target="_blank" rel="noopener">作者介绍</a>' in html
-    # 每个技能所属的场景 = 按场景表算出来的
-    for g in groups:
-        for e in g["entries"]:
-            got = re.search(rf'id="skill-{re.escape(e["name"])}" tabindex="-1" data-scenes="([^"]*)"', html)
-            assert got, e["name"]
-            assert (got.group(1).split("|") if got.group(1) else []) == scenes_of(flows, e["name"]), e["name"]
-    # 流程里和场景里的技能名：有条目的画成按钮，没有的照原样显示
-    links = set(re.findall(r'class="skill-link" tabindex="-1" data-skill="([^"]+)"', html))
-    in_flows = {p.strip() for s in flows["scenes"] for p in s["flow"].split("→")}
-    in_flows |= set(re.findall(r"`([^`]+)`", " ".join(s["body"] for s in flows["steps"])))
-    in_flows |= {other for g in groups for e in g["entries"] for other, _ in e["diff"]}
-    assert links == in_flows & names, (links, in_flows & names)
-    for plain in sorted(in_flows - names):
-        # 场景流程里是 <span>，步骤说明里是 <code>，区别行里是纯文字
-        assert any(t in html for t in (f"<span>{plain}</span>", f"和 {plain} 的区别", f"<code>{plain}</code>")), plain
-    assert 'data-skill="to-tickets"' not in html  # 不在条目里，不可点
-    # 技能名按钮在静态页面里不可用 Tab 选中；可点样式由脚本启用
-    assert html.count('<button type="button" class="skill-link" tabindex="-1"') == html.count('class="skill-link"')
-    assert "is-interactive" not in html
-    # 控件默认隐藏，由脚本启用
-    assert 'aria-label="搜索技能" hidden>' in html
-    assert 'id="guide-scenes" hidden>' in html and 'id="guide-reset" hidden>' in html
-    assert html.count('class="scene-flow"') == len(flows["scenes"])
-    assert html.count('class="chip"') == len(flows["scenes"])
-    assert html.count('<a href="docs/workflows.md"><code>docs/workflows.md</code></a>') == 1
-    # 转义：值里的尖括号不能变成标签
-    evil = GOOD.replace("> 干什么：审计", "> 干什么：审计 <script>alert(1)</script> <b>x</b>")
+def expect_coverage_error(bd, groups, own, listed, *words):
+    try:
+        bd.check_skill_coverage(groups, own, listed, "test.md")
+    except bd.GuideError as exc:
+        assert all(word in str(exc) for word in words), f"报错信息对不上：{exc!r} 里找不到 {words}"
+        return
+    raise AssertionError(f"应当报错却没有报：{words}")
+
+
+def test_coverage(bd, groups):
+    """进货单和 skills/ 里的每个技能都要有一条速查，每条速查也要对应收录的某个技能。"""
+    bd.check_skill_coverage(groups, set(), {"single", "suite 全集"}, "test.md")
+    expect_coverage_error(bd, groups, set(), {"single", "suite 全集", "pdf"}, "「pdf」没有对应条目")
+    expect_coverage_error(bd, groups, {"extra"}, {"single", "suite 全集"}, "「extra」没有对应条目")
+    expect_coverage_error(bd, groups, set(), {"suite 全集"}, "single", "找不到")
+
+
+def test_render(bd, note, groups, scenes):
+    html = bd.skills_html(note, groups, scenes)
+    assert html.count('<details class="skill-item"') == 2
+    assert '<details class="skill-item" id="skill-suite" name="skill">' in html
+    assert ('<span class="skill-name">suite</span><span class="skill-alias">进货单里叫 suite 全集</span>'
+            '<span class="skill-one">一套流程技能</span><span class="skill-n">3 个子技能</span>') in html
+    assert '<span class="skill-name">single</span><span class="skill-one">处理文档</span><span class="skill-n">1 个子技能</span>' in html
+    assert html.count('class="skill-alias"') == 1, "条目名和进货单名一样时不显示别名"
+    assert ('<dl class="skill-facts"><dt>什么时候用</dt><dd>做项目的时候</dd>'
+            '<dt>怎么说</dt><dd>suite 从哪开始</dd></dl>') in html
+    assert '<dt>什么时候用</dt><dd>有文档的时候</dd><dt>怎么说</dt><dd>帮我把这份文档整理一下</dd>' in html
+    # 常规顺序：步骤说明 + 可点的技能名，多个候选用 / 隔开
+    assert ('<p class="label">常规顺序</p><span class="flow">'
+            '<span class="step"><span class="step-label">先问清</span><a class="skill-link" href="#skill-suite--ask">ask</a></span>'
+            '<span class="arrow" aria-hidden="true">→</span>'
+            '<span class="step"><span class="step-label">再动手</span>'
+            '<a class="skill-link" href="#skill-suite--build">build</a> / '
+            '<a class="skill-link" href="#skill-suite--plan">plan</a></span></span>') in html
+    # 遇到什么情况
+    assert '<p class="label">遇到什么情况</p><ul class="cases"><li><span class="case-name">小活</span><span class="flow">' in html
+    assert '<span class="case-name">大活</span>' in html
+    # 跨技能的场景：画进它涉及的每一个技能；同一个名字指向各自的子技能
+    assert html.count('<p class="label">和其他技能搭配</p>') == 2
+    assert html.count('<span class="case-name">做界面</span>') == 2
+    assert html.count('<span class="case-name">改一改</span>') == 2
+    assert '<a class="skill-link" href="#skill-suite--ask">ask</a>' in html
+    assert '<a class="skill-link" href="#skill-suite--build">build</a>' in html
+    assert '<a class="skill-link" href="#skill-single--build">build</a>' not in html, "重名的子技能不能被场景表引用"
+    # 子技能：一句话；有上游的名称是链接，没有的是普通文字
+    assert ('<p class="label">3 个子技能</p><ul class="subs">'
+            '<li id="skill-suite--ask"><a class="sub-name" href="https://example.com/ask" target="_blank" rel="noopener">ask</a>'
+            '<span class="sub-one">把需求问清楚</span></li>'
+            '<li id="skill-suite--build"><span class="sub-name">build</span><span class="sub-one">把代码写出来</span></li>') in html
+    assert '<li id="skill-single--build"><span class="sub-name">build</span><span class="sub-one">另一个技能里同名的子技能</span></li>' in html
+    assert html.count('>作者介绍 ↗</a>') == 2
+    assert '<p class="skills-note">说明一行。</p>' in html
+    # 没有说明、没有跨技能场景时照样成立
+    bare = bd.skills_html([], groups, [])
+    assert "skills-note" not in bare and "和其他技能搭配" not in bare
+    assert bare.count('<details class="skill-item"') == 2
+    # 转义：值里的尖括号不能变成标签（注进「什么时候用」，它的上限够放这段）
+    evil = GOOD.replace("> 什么时候用：有文档的时候", "> 什么时候用：有文档的时候 <script>alert(1)</script> <b>x</b>")
     _, evil_groups = bd.parse_skill_guide(evil, "test.md")
-    evil_html = bd.skill_guide_html([], evil_groups, flows)
+    evil_html = bd.skills_html([], evil_groups, [])
     assert "<script>alert(1)</script>" not in evil_html and "&lt;script&gt;" in evil_html
-    # 没有流程文件时只剩说明和卡片
-    bare = bd.skill_guide_html(note, groups, {"steps": [], "router": "", "scenes": []})
-    assert 'class="steps"' not in bare and 'class="chip"' not in bare and "docs/workflows.md" not in bare
-    assert bare.count('<li class="card"') == 3
+    # 技能名是真正的链接，脚本禁用时也能跳；可点样式不靠脚本启用
+    assert "is-interactive" not in html and "tabindex" not in html
+
+
+def test_inventory(bd):
+    """进货单里的技能名：一格多个、带括号别名的都要取对。"""
+    own, listed = bd.collect_inventory_skill_names()
+    assert own == {"less-is-more"}, own
+    assert listed == {"docx", "pdf", "pptx", "xlsx", "frontend-design", "frontend-slides", "taste",
+                      "impeccable", "mattpocock 全集", "neat-freak"}, listed
 
 
 def test_real_files(bd):
-    """仓库里的真实文件：说明能解析，整页能生成，面板里的卡片和可点的技能名都对得上。"""
+    """仓库里的真实文件：速查和进货单对得上，整页能生成，清单行、可点的名字都对得上。"""
     note, groups, _ = bd.collect_skill_guide()
     if not groups:
         print("  （仓库里还没有 docs/skills-guide.md，跳过）")
         return
-    assert all(len(g["entries"]) for g in groups)
+    scenes = bd.parse_scenes((REPO / bd.FLOW_FILE).read_text(encoding="utf-8"), groups)
     html = bd.render()
-    total = sum(len(g["entries"]) for g in groups)
-    assert html.count('<li class="card"') == total, (html.count('<li class="card"'), total)
-    card_ids = {m.group(1) for m in re.finditer(r'<li class="card" id="skill-([^"]+)"', html)}
-    assert len(card_ids) == total
-    link_names = set(re.findall(r'data-skill="([^"]+)"', html))
-    assert link_names <= card_ids, sorted(link_names - card_ids)
+    entries = [e for g in groups for e in g["entries"]]
+    total, subs = len(entries), sum(len(e["subs"]) for e in entries)
+    assert html.count('<details class="skill-item"') == total
+    assert html.count('<li id="skill-') == subs
     assert f'<span class="sec-count">{total} 项</span>' in html
-    # 速查不计入首屏资产总数：首屏「技能」数 = 两个旧技能板块的条数之和
-    legend = [int(x) for x in re.findall(r'<li data-category="\w+"><span>[^<]*</span><b>(\d+)</b>', html)]
-    assert legend and sum(legend) == int(re.search(r'<strong>(\d+)</strong><span>项</span>', html).group(1))
+    ids = re.findall(r'id="(skill-[^"]+)"', html)
+    assert len(ids) == len(set(ids)) == total + subs, "技能或子技能的 id 重复"
+    links = set(re.findall(r'class="skill-link" href="#([^"]+)"', html))
+    assert links <= set(ids), sorted(links - set(ids))
+    for section in ("tp-skills", "guide"):  # 旧的三个技能板块已经合成一个
+        assert f'<section id="{section}"' not in html
 
     def section_count(sid):
         return int(re.search(rf'<section id="{sid}"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S).group(1))
 
+    legend = [int(x) for x in re.findall(r'<li data-category="\w+"><span>[^<]*</span><b>(\d+)</b>', html)]
+    assert legend and sum(legend) == int(re.search(r'<strong>(\d+)</strong><span>项</span>', html).group(1))
     legend_skills = int(re.search(r'<li data-category="skills"><span>[^<]*</span><b>(\d+)</b>', html).group(1))
-    assert legend_skills == section_count("skills") + section_count("tp-skills"), "速查被算进了首屏的技能数"
-    print(f"  真实文件：{total} 条说明，{len(link_names)} 个可点技能名，首屏资产 {sum(legend)} 项")
+    assert legend_skills == section_count("skills") == total, "首屏的技能数应该等于技能条目数"
+    print(f"  真实文件：{total} 个技能、{subs} 个子技能、{len(scenes)} 个跨技能场景，首屏资产 {sum(legend)} 项")
 
 
 def main():
     checks = [
         ("说明文件解析", None),
-        ("格式校验（17 种出错情况）", None),
-        ("流程手册解析", None),
-        ("板块渲染", None),
+        ("格式校验", None),
+        ("跨技能场景", None),
+        ("和进货单对账", None),
+        ("技能板块渲染", None),
+        ("进货单技能名", None),
         ("仓库真实文件", None),
     ]
     if hasattr(sys.stdout, "reconfigure"):
@@ -200,10 +288,12 @@ def main():
     bd = load_generator()
     test_parse(bd)
     test_parse_errors(bd)
-    flows = bd.parse_flows((REPO / bd.FLOW_FILE).read_text(encoding="utf-8"))
-    test_flows(bd, flows)
-    note, groups = bd.parse_skill_guide(GOOD, "test.md")
-    test_render(bd, note, groups, flows)
+    _, groups = bd.parse_skill_guide(GOOD, "test.md")
+    test_scenes(bd, groups)
+    test_coverage(bd, groups)
+    scenes = bd.parse_scenes(SCENES, groups, "test.md")
+    test_render(bd, ["说明一行。"], groups, scenes)
+    test_inventory(bd)
     test_real_files(bd)
     print(f"全部通过：{len(checks)} 组检查")
     return 0

@@ -69,7 +69,9 @@
 - **取法**：taste-skill 仓库约 105 MB，本机网络下 `git clone` 与 sparse checkout 卡住、归档包只有约 30 KB/s。最终用 GitHub API 取文件树，从 raw 逐文件下载（并发不超过 6、按字节数断点续传），按 Git blob SHA-1 校验 1631 个文件后装回。
 - **边界**：两个技能都没实际跑过设计任务；hallmark 的浏览器渲染检查依赖 Node 18+ 与 puppeteer-core，未装未验。上游何时改名未查证（2026-12-04 本地代理未运行）。
 
-## 2026-12-05 · Dashboard 技能速查板块
+## 2026-12-05 · Dashboard 技能速查板块（首版，当天被否决）
+
+> 首版用户看过后否决，现役做法见下一节。下面「过目项」里随卡片作废的已删，仍有效的留在原处。
 
 - **起因与纠正**：用户想在看板里看懂「有哪些技能、什么时候用、怎么用」。grilling 多轮 21 问（结论见 todo.md）。中途用户纠正方向：不该盯着本机装了什么、怎么触发，应该看技能作者在 GitHub 上的介绍。此前沿「本机安装态」长出的触发标签、查漏脚本、调用符号说明全部撤销，经验入 lessons.md。
 - **材料**：直连 GitHub 读了 7 个上游仓库（mattpocock/skills、anthropics/skills、zarazhangrui/frontend-slides、Leonxlnx/taste-skill、Nutlope/hallmark、KKKKhazix/khazix-skills、Childho/less-is-more）。mattpocock 的 `engineering` 20 个 + `productivity` 7 个 = 27 个，与进货单「约 27 个」对上；每个技能都有一页作者文档。本机代理当时没开，`api.github.com` 和 `raw.githubusercontent.com` 可直连。
@@ -81,11 +83,9 @@
   - 实测中修掉 3 处：320 像素宽时卡片横向溢出（最小宽度写死）；禁用脚本时技能名看着可点其实没反应；「可点」样式没生效。
 - **验证边界**：浅色模式、Safari / Firefox、Windows 上的面板都没测；`less-is-more` 的上游链接指向私有仓库，其他人打不开。
 
-### 需要用户过目的地方
+### 首版过目项（仍有效的）
 
-- **设计类三张卡片各有一行「区别」**：三位作者没有互相比较过，是我把两家作者各自的介绍并排放在一起，行首写了「按两位作者各自的介绍」。不想要可以删。
-- **场景表里的简写**：`grill → prototype → grill → spec → implement` 里的 `grill`、`spec`，我按「场景表都是项目内流程」的理解展开成 `grill-with-docs`、`to-spec`。如果「UI 不确定」那一行指的是 `grill-me`，改回去即可。
-- **你的笔记和作者现在的说法有出入的 9 处**，卡片按作者写，你的原话照抄在「我的用法」行：
+- **你的笔记和作者现在的说法有出入的 9 处**（二版的一句话按作者写，你的原话已不再展示，原文在 git 历史的首版 `docs/skills-guide.md`）：
   - `to-spec`：你记「需求明确之后」；作者说唯一条件是活大到一次会话做不完，一次做得完就直接 `implement`。
   - `to-tickets`：你记「拆成独立可执行任务」；作者说每张票都带阻塞关系，输入也不只 spec。
   - `wayfinder`：你记「超大型项目」；作者说按会话数分，不按项目大小。
@@ -95,13 +95,51 @@
   - `hallmark`：你记「最终审查、优化、迭代现有界面」；作者的定位是建新页面，已有设计要点名才动。
   - `design-taste-frontend`：你记「设计创意与艺术指导」；作者说的是「专业公司网站」。
   - `handoff`：你记「把当前 Context 压成 Markdown」；作者强调它给的是「可带走」，不是「压缩」。
-- **例句**都是照作者的意思写的中文；作者自己给过自然语言示例的只有 `pdf` 一个。
+- **例句**都是照作者的意思写的中文；作者自己给过自然语言示例的只有 `pdf` 一个（二版的「怎么说」沿用）。
 - **随迁表移出的一条笔记**：`resolving-merge-conflicts`（处理 merge/rebase conflict）。上游已在 v1.3.0 把它移出并归档，进货单范围「名单以上游为准」，所以它不在速查里。去留见 todo.md。
 - **进货单里 `neat-freak` 的一句用途**是「保持文件结构整洁」，作者现在说的是文档、规则文件、Agent 记忆对齐。卡片按作者写，进货单那一行没动，要不要改由你定。
 
+## 2026-12-05 · 技能板块重做（二版，Windows + ZCode）
+
+- **起因**：用户在 Windows 上打开首版后否决，原话是「我点击每个技能都可以看到这份技能速查」「介绍要尽可能大白话，少即是多」，并澄清「技能」指进货单里的一行（如 `impeccable（hallmark）` 算一个，里面的叫子技能）。走 ask-matt → grill-with-docs：一轮 5 问，用户答清第 1 问的单位，其余按推荐执行。
+- **事实核对**：首版 37 条速查 = 27 条 mattpocock + 10 条其他，覆盖其实没缺；看上去「只有 mattpocock」是因为流程条和场景按钮全是 matt 的、27 张 matt 卡片排在最前、技能清单里的名字点不动。用户引用的那段高成本文字出自进货单「用途」栏，面板把它原样当成了简介。
+- **上游调研**（子代理，只读，每条带上游链接）：nutlope/hallmark 当前（04977e1，v2.0.0）只有一个技能 `hallmark`，两个动词 `redesign` / `audit`，没有子技能；本机 `.agents/skills/impeccable` 是另一个项目 pbakaus/impeccable（旧版 4.8.0，24 个命令，与上游 4.13.1 的命令表逐字相同）；taste-skill 也只有一个技能。**进货单把两个项目绑成了一行**——2026-11-10 记的「nutlope/hallmark = 本机 impeccable」有误。拆不拆待用户定，pbakaus/impeccable 的上游事实已备好。
+- **落地**：`tools/build-dashboard.py` 把三个技能板块合成「技能」（清单 + 原地展开的使用详情，原生 `<details name="skill">` 互斥），删掉卡片、搜索、场景按钮及它们的脚本；新增字数上限、流程写法校验、进货单 ↔ 条目逐一对账。`docs/skills-guide.md` 重写为 11 个技能 + 29 个子技能（mattpocock 27、hallmark 2）。`docs/workflows.md` 只留跨技能场景（1 行），matt 的八步和 8 种情况迁进 mattpocock 条目。面板 119.6 KB → 73.7 KB。新建 `GLOSSARY.md`。
+- **验证**：
+  - 自测 7 组通过（真实文件：11 个技能、29 个子技能、1 个跨技能场景）；故意改坏 7 处，自测全部报错；
+  - ZCode 内置浏览器（浅色）实测：展开 / 收起、互斥、点开后自动滚上来、点流程里的名字跳转、跨技能跳转、地址直达技能和子技能、键盘回车、目录跳转、复制按钮回归；320–1920 十种屏宽无横向溢出；
+  - 实测中修掉 3 个问题：流程步骤的说明写在技能名后面会被悄悄调换顺序（现在直接报错）；地址指向子技能时不展开它所属的技能；点开下面一行时，上面收起的长详情把它顶出屏幕。
+- **验证边界**：深色模式、Safari / Firefox、真禁用脚本都没测（禁用脚本只按结构判断：展开收起是原生 details，技能名是真链接）。hallmark 的两个「子技能」是作者叫「动词」的 `redesign` / `audit`，按用户的叫法列为子技能。
+- **环境备注**：本机 ZCode 终端的 git 被一组损坏的 `GIT_CONFIG_*` 环境变量拖垮（`missing config value GIT_CONFIG_VALUE_0`），命令前加 `GIT_CONFIG_COUNT=0` 可绕过；不绕过时生成器取不到 git 时间，面板全显示「未提交」。内置浏览器实测的几个坑记在 lessons.md。
+
+## 2026-12-05 · 进货单停用 hallmark，恢复 impeccable（Windows + ZCode）
+
+- **起因**：用户看速查时发现 hallmark 条目写着「进货单名：impeccable」，问 impeccable 是不是另一个技能。确认是（见上一节「上游调研」）后用户决定：「hallmark 是错误的替代品，删除 hallmark，换成 impeccable」。
+- **事实复核**（直连 GitHub API 与 raw）：`pbakaus/impeccable` 默认分支 `main`，技能在 `.agents/skills/impeccable/`，`metadata.version` 4.13.1，最新提交 `fd00b34`。作者 README 的命令表列 23 个，把 `craft` 单列在表外说明是弃用别名，速查照此不列。`Nutlope/hallmark` 只在「灵感来源」里提了 Impeccable。
+- **落地**：
+  - 进货单「设计类」那一行来源改回 `pbakaus/impeccable`，去掉（hallmark）别名；保留用户 2026-11-10 写的定位「最终审查、优化、迭代现有界面，设计质量控制工具链」，补上游版本和取法。
+  - `docs/skills-guide.md`：hallmark 条目（2 个子技能）换成 impeccable（23 个子技能，按「先规划 → 评审 → 调风格 → 收尾 → 现场调」排，6 条「遇到」）。每句对着作者 README、SKILL.md 命令表和 `scripts/command-metadata.json` 写。
+  - `docs/workflows.md` 设计工具链改回 `frontend-design` → `design-taste-frontend` → `impeccable`，即 2026-11-10 用户笔记的原样；`GLOSSARY.md` 的子技能例子换成 impeccable 的 `polish` 和 `audit`。
+  - 生成器和自测没改：进货单行名解析出来仍是 `impeccable`。决策记入 todo.md「技能板块决策」第 9 条；lessons.md 修正了「对不上就回写那一行」那条经验。
+- **验证**：自测 7 组通过（真实文件：11 个技能、50 个子技能、1 个跨技能场景）；23 个子技能的上游链接逐个请求返回 200；重新生成面板 80.3 KB，抽出 impeccable 条目核对清单行、常规顺序、6 条「遇到」、和其他技能搭配、23 个子技能及其链接；全仓库查 `hallmark`，只剩 tasks/ 三个文件里的历史记录、经验条目和卸载待办。
+- **验证边界**：没在浏览器里点开看（只换了数据，渲染逻辑没动）；impeccable 的命令一个都没实际跑过。作者把子技能叫「命令」，按术语表列为子技能。impeccable 的 23 条子技能说明和 6 条「遇到」没经用户逐条确认，并入 todo.md 的过目项。
+- **本机**：Windows 这台没装过 hallmark，无需卸载。macOS 那台装着 hallmark，卸载和补装见 todo.md。
+- **Windows 本机更新 impeccable 4.8.0 → 4.13.1**（用户要求「更新」）：
+  - **取法**：按进货单记的提交 `fd00b34` 锁定；GitHub trees API 取 `.agents/skills/impeccable/` 子树清单（69 个文件、2.21 MB，带 blob sha）；从 `raw` 并发 6 下到全新的空目录，逐文件按 Git blob SHA-1 校验；落盘后重读再校验一遍。
+  - **换法**：旧目录（63 个文件）整体挪到 `~/.agents/skill-backups/impeccable-4.8.0`，不删不覆盖；新版复制到 `~/.agents/skills/impeccable/`，在最终位置按清单复校，不过就自动回滚。新增 6 个文件（动效审查员、`critique-rubric`、`foundations`、`new-work-comp`、`new-work-world`），删除 0，内容变化 62。
+  - **验证**：`engine-probe` 握手成功，sh 启动器和 `.cmd` 启动器各跑一次。新版要配引擎 0.1.35，首次运行自动从官方发布页下载并校验，本机约 2 分钟。在空目录跑 `context` 正常返回，没写文件。临时下载目录和暂存清单已删。
+  - **边界**：没跑过任何设计命令。ZCode 里没有它的自动设计检查钩子（手动复制不带，ZCode 也不在它支持的 harness 里），`context` 会提示改为手动跑检测器。上游 `.cmd` 启动器自述「还没在真实 Windows 机器上测过」，本次两条启动路径都跑通了。旧引擎缓存 `~/.impeccable/bin/0.1.18` 保留，回滚时要用。
+- **删除 `impeccable-design-polish`**（用户要求「直接删除」）：起因是用户问为什么 `init`、`document` 这些子技能调不出来。查明是机制问题，不是安装问题：ZCode 只把「带 `SKILL.md` 的目录」当技能，这 23 个命令是 `impeccable` 一份 `SKILL.md` 内部的命令，说明文件在 `reference/` 下，只能先调 `impeccable` 再点名命令；当前会话实测调用 `impeccable` 能正常加载新版。本机另有 `~/.zcode/skills/impeccable-design-polish`（致敬作），名字相近、描述重叠，可能抢触发，用户决定删除。该目录只有一份 2.6 KB 的 `SKILL.md`，不是链接，各处无其他副本，已删除，未留备份。`~/.zcode/skills` 技能数 56 → 55。
+- **调用方式写进文档**：用户在 Qi 仓库新开会话实测 `/impeccable init`，被正确识别并开始执行 init，确认用法是「`/impeccable` 空格 命令名」。这和其他技能不一样（mattpocock 的子技能各有技能文件，能直接 `/grill-me`），已写进速查 impeccable 条目的「怎么说」、`GLOSSARY.md` 的子技能定义和进货单该行。用户另开的那个 init 会话已在 Qi 仓库生成 PRODUCT.md，见下一条。
+- **`/impeccable init` 生成 PRODUCT.md**：先读仓库现有文档（README、SETUP.md、todo 决策、ADR-0001、术语表）和面板生成器，只问了仓库没写的三件事：打开面板的场景（查某个技能怎么用、装机或更新后核对）、读者（只有用户和 AI agent）、落地页/展示页的开工方式（选 comp-first，先出效果图再写代码）。
+  - **产物**：根目录 `PRODUCT.md`（只记产品事实：用户、目的、定位、使用场景、约束、证据、原则；与 `tasks/todo.md`、`docs/adr/` 冲突时以它们为准）；`.impeccable/config.json`（`buildPath: comp`）。
+  - **挂接**：README 结构图、根 AGENTS.md 各加一条指路。
+  - **验证**：生成器自测 7 组通过；两个新文件未被 gitignore。impeccable 下次启动能否正常读到 PRODUCT.md，本会话按规定没重跑 `context`，待下次验证。
+  - **边界**：没写 DESIGN.md（init 不负责，可用 `/impeccable document` 记录现有面板的视觉方案）；没配 live 模式（面板是生成物，等实际用 `/impeccable live` 时再配）；PRODUCT.md 去留待用户定。
+
 ## 当前状态
 
-- 2026-12-05：资产面板新增「技能速查」板块，37 条说明以作者在 GitHub 上的介绍为准；生成器自测 `python tools/test-build-dashboard.py`。首版说明未经用户逐条确认，待过目的地方见当日进展。
+- 2026-12-05：资产面板的三个技能板块合成「技能」（11 个技能、50 个子技能的清单，点一行展开使用详情），内容以作者介绍为准，生成器卡字数并和进货单逐一对账；生成器自测 `python tools/test-build-dashboard.py`。同日进货单停用 hallmark、恢复为 `impeccable`（pbakaus/impeccable）。一句话说明待用户过目，macOS 卸载 hallmark 与补装 impeccable 待办，见 todo.md。同日 `/impeccable init` 生成 `PRODUCT.md`（产品事实卡）和 `.impeccable/config.json`，去留待用户定。
 
 - 2026-12-02：本机（macOS + ZCode）`~/.zcode/skills/` 已按进货单补齐设计类两个技能，办公四件套刻意不装（会覆盖 ZCode 官方内置插件）；安装名见进货单各行的说明，详见当日进展。
 - 2026-11-28：`plugins/` 收录首个非 DSH 插件 zcode-tempo（归档其 GitHub 发布版）；dashboard 生成器兼容独立插件包。

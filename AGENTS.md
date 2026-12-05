@@ -22,4 +22,8 @@ Single-context: `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agent
 
 ## 技能速查
 
-用户问「有哪些技能、该用哪个、某个技能怎么用」时，先读 [docs/skills-guide.md](docs/skills-guide.md)（逐技能：干什么、什么时候用、例句），再看 [docs/workflows.md](docs/workflows.md)（技能怎么串起来用）。要补一条说明时，以技能作者在 GitHub 上的介绍为准并附链接，格式照文件里现有的条目；不要按某台机器上的安装状态来写。
+用户问「有哪些技能、该用哪个、某个技能怎么用」时，先读 [docs/skills-guide.md](docs/skills-guide.md)。这里的「技能」指进货单里的一行（mattpocock 全集算一个），它内部自带的叫「子技能」，术语见 [GLOSSARY.md](GLOSSARY.md)。要补一条时：内容以技能作者在 GitHub 上的介绍为准并附链接，格式照文件里现有的条目，写大白话、不超字数（干什么 30 字、什么时候用 40 字、子技能 25 字）；不要按某台机器上的安装状态来写。单个技能内部的顺序写在该技能的「常规顺序」「遇到」下，多个技能怎么串写 [docs/workflows.md](docs/workflows.md)。改完跑 `python tools/test-build-dashboard.py`。
+
+## 产品事实
+
+产品事实（谁在用、要解决什么、哪些约束不能动）记在 [PRODUCT.md](PRODUCT.md)，设计工具 impeccable 每次开工先读它；`.impeccable/config.json` 是该工具在本项目的设置。决策和规划仍以 `tasks/todo.md`、`docs/adr/` 为准：已确认的决策改变了产品事实时，回头把 PRODUCT.md 改到一致，不另起一份。
