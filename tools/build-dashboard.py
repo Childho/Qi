@@ -3,7 +3,8 @@
 
 设计决策见 docs/adr/0001-dashboard-static-snapshot.md：
   静态快照 / 仅 Qi 仓库数据源 / 健康度=时间视角无红绿灯 / 生成物不入库。
-界面：KARLO 纸墨色系、仓库资产分布、快捷目录、可折叠清单，技能清单点一行原地展开使用详情，离线可用。
+界面：KARLO 纸墨色系、仓库资产分布、快捷目录、可折叠清单，技能清单点一行原地展开使用详情
+      （情况多、子技能多时详情里再折一层），离线可用。
 
 数据来源与解析规则（进货单是给人读的自由格式 markdown，格式大改时同步改这里）：
   1. skills/            目录即收录清单。面板不展示它，只拿目录名核对速查条目齐不齐
@@ -26,7 +27,8 @@
                         流程写成 `a → b`，技能名用反引号包起来，步骤前可加一句说明。格式不合约定、
                         字数超限、和进货单对不上时都报错、不出面板，不悄悄漏掉内容；不许出现本机路径
   10. docs/workflows.md 标题含「场景」的两列表：多个技能怎么串着用。每行至少串起两个技能，
-                        会画进这些技能各自的使用详情；单个技能内部的顺序写在速查里它的「遇到」下
+                        会画进这些技能各自的使用详情；单个技能内部的顺序写在速查里它的「遇到」下。
+                        流程里可以直接写子技能名，在别的技能的详情里它会带上所属的技能名
 
 用法：python tools/build-dashboard.py   （在 Qi 仓库根或任意目录均可，自动定位）
 """
@@ -103,14 +105,15 @@ def when_cell(dt: datetime | None) -> str:
         return '<td class="when" data-label="变更">—</td>'
     cls = "when fresh" if rel_days(dt) <= 0 else "when"
     day = f'<span class="d"> · {short_day(dt)}</span>'
-    return f'<td class="{cls}" data-label="变更"><time title="{fmt_date(dt)}" datetime="{fmt_date(dt)}">{days_ago(dt)}{day}</time></td>'
+    return f'<td class="{cls}" data-label="变更"><time title="{fmt_date(dt)}" datetime="{fmt_date(dt)}">{rel_html(dt)}{day}</time></td>'
 
 
 def rel_html(dt: datetime | None) -> str:
+    """「今天 / N 天前」。带上日期，页面打开时由脚本按当时的时间重算，生成时算的只给没脚本的浏览器兜底。"""
     if dt is None:
         return "—"
-    label = escape(days_ago(dt))
-    return f'<span class="fresh">{label}</span>' if rel_days(dt) <= 0 else label
+    fresh = rel_days(dt) <= 0
+    return f'<span class="rel{" fresh" if fresh else ""}" data-date="{fmt_date(dt)}">{escape(days_ago(dt))}</span>'
 
 
 def short_url(text: str) -> tuple[str | None, str, str]:
@@ -485,7 +488,7 @@ def collect_skill_guide() -> tuple[list[str], list[dict], datetime | None]:
         return [], [], None
     note, groups = parse_skill_guide(read_text(REPO / GUIDE_FILE))
     check_skill_coverage(groups, *collect_inventory_skill_names())
-    return note, groups, git_last_commit(GUIDE_FILE, "skills", "third-party.md")
+    return note, groups, git_last_commit(GUIDE_FILE, FLOW_FILE, "skills", "third-party.md")
 
 
 def check_skill_coverage(groups: list[dict], own: set[str], listed: set[str], source: str = GUIDE_FILE) -> None:
@@ -547,7 +550,7 @@ CSS = """
   --paper: #f4f2eb; --surface: #fffcf6; --ink: #20362d; --muted: #535f55;
   --line: #d8dbce; --hover: #f0f2e8; --accent: #8d442f; --focus: #a15038;
   --forest: #152e26; --hero-ink: #fbf4e5; --hero-muted: #c1ccbc;
-  --sel: rgba(21, 46, 38, .12);
+  --sel: rgba(21, 46, 38, .12); --hero-accent: #f3a98c;  /* 深绿底上的朱砂：原色太暗，看不清 */
   --skills: #b7cc99; --plugins: #e3ad8b; --prompts: #ebcd80; --mcp: #a9c9cd;
   --serif: Georgia, "Noto Serif SC", "Songti SC", SimSun, serif;
   --sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -561,6 +564,7 @@ CSS = """
   }
 }
 * { box-sizing: border-box }
+/* 字号阶梯：12 说明文字 / 13 清单 / 14 详情正文和分组标题 / 16 章节标题 / 20、24 页面标题 */
 body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.65 var(--sans) }
 a { color: var(--accent); text-underline-offset: .2em }
 button { color: inherit; font: inherit }
@@ -569,8 +573,8 @@ button { color: inherit; font: inherit }
 [hidden] { display: none !important }
 code, .mono { font-family: var(--mono) }
 code, td, li { overflow-wrap: anywhere }
-time, .sec-count, .sec-meta, .skill-n, .legend b, .skill-group h4 span,
-.asset-total strong, td.when, .snapshot { font-variant-numeric: tabular-nums }
+time, .sec-count, .sec-meta, .skill-n, .skill-group h4 span, td.when,
+.seg-n { font-variant-numeric: tabular-nums }
 .skip { position: fixed; z-index: 5; top: 12px; left: 12px; padding: 8px 12px;
   background: var(--surface); transform: translateY(calc(-100% - 20px)) }
 .skip:focus { transform: none }
@@ -579,38 +583,69 @@ time, .sec-count, .sec-meta, .skill-n, .legend b, .skill-group h4 span,
 .brand { display: flex; align-items: center; gap: 12px; font-weight: 650 }
 .seal { display: grid; place-items: center; width: 35px; height: 35px; flex: none; border-radius: 10px;
   background: var(--forest); color: var(--hero-ink); font: 700 20px/1 var(--serif) }
-.snapshot { display: flex; gap: 8px 12px; align-items: baseline; margin: 0; color: var(--muted); font-size: 12px }
-.snapshot time { color: var(--ink) }
-.snapshot .warn { color: var(--accent) }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); align-items: stretch;
-  gap: clamp(28px, 6vw, 90px); padding: clamp(28px, 5vw, 72px);
+/* ── 首屏：一张摊开的进货单。标题退后，资产条当家 ── */
+.hero { padding: clamp(26px, 4.2vw, 52px) clamp(26px, 4.2vw, 52px) clamp(22px, 3.4vw, 42px);
   background: var(--forest); color: var(--hero-ink); border-radius: 20px;
   background-image: radial-gradient(ellipse at 90% 0%, #254334 0%, transparent 64%) }
-.hero-main { align-self: center }
-.hero h1 { margin: 0 0 14px; font-size: clamp(30px, 4.4vw, 58px); font-weight: 750;
+.hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px }
+.hero h1 { margin: 0 0 10px; font-size: clamp(30px, 3.4vw, 44px); font-weight: 750;
   line-height: 1.18; letter-spacing: 0 }
-.hero p { margin: 0; color: var(--hero-muted); font-size: 14px; text-wrap: balance }
-.hero .commit { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 34px; font-size: 12px }
-.commit time { color: var(--hero-ink) }
-.distribution { min-width: 0; border-left: 1px solid #567060; padding-left: clamp(20px, 4vw, 54px); align-self: center }
-.distribution-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px }
-.distribution h2 { margin: 0; color: var(--hero-muted); font-size: 14px; font-weight: 600 }
-.asset-total { display: flex; gap: 8px; align-items: baseline }
-.asset-total strong { font: 400 clamp(42px, 5vw, 64px)/.9 var(--serif); font-variant-numeric: lining-nums }
-.asset-total span { color: var(--hero-muted); font-size: 12px }
-.mix { display: flex; gap: 3px; height: 11px; overflow: hidden; border-radius: 3px; background: #456353 }
-.mix span { flex-basis: 0; background: var(--category) }
+/* 副标题窄屏折行时只在顿号、空格处断，不把一个词拆到两行 */
+.hero p { margin: 0; color: var(--hero-muted); font-size: 14px; text-wrap: balance; word-break: keep-all }
+.hero p b { color: var(--hero-ink); font-weight: 600 }
+.hero .commit { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 12px; font-size: 12px }
+.commit time, .commit .rel { color: var(--hero-ink) }
+/* 日期章：只记这份快照是什么时候生成的。下面一行由脚本按打开面板的时间算它有多旧，超过 7 天变朱砂；
+   没脚本时那一行留着生成时的绝对时刻 */
+.stamp-wrap { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px }
+.stamp { display: flex; flex-direction: column; align-items: center; padding: 10px 14px 9px;
+  border: 1px solid rgba(251, 244, 229, .55); border-radius: 7px; color: var(--hero-ink) }
+.stamp-y { padding-left: .14em; color: var(--hero-muted); font-size: 11px; line-height: 1.5; letter-spacing: .14em }
+.stamp-d { font: 400 26px/1.15 var(--serif) }
+.stamp-wrap .snap-rel { margin: 0; color: var(--hero-muted); font-size: 12px; line-height: 1.5; text-align: right }
+.stamp-wrap .snap-rel.warn { color: var(--hero-accent) }
+.stamp-wrap:has(.warn) .stamp { opacity: .5 }
+/* 四类资产的颜色：目录、章节行、资产条共用 */
 [data-category="skills"] { --category: var(--skills) }
 [data-category="plugins"] { --category: var(--plugins) }
 [data-category="prompts"] { --category: var(--prompts) }
 [data-category="mcp"] { --category: var(--mcp) }
-.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px;
-  list-style: none; margin: 10px 0 0; padding: 0 }
-.legend li { display: flex; align-items: center; gap: 8px; padding: 7px 0 2px; font-size: 13px }
-.legend li::before { content: ""; width: 8px; height: 8px; border-radius: 2px;
-  background: var(--category); flex: none }
-.legend b { margin-left: auto; font: 600 13px/1 var(--sans) }
+/* 资产条：四段按真实数量分宽，每一段都能点，点了跳到这一类资产的第一个章节 */
+.band { display: flex; gap: 4px; margin-top: clamp(24px, 3vw, 36px) }
+.seg { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  align-items: flex-start; gap: 4px; padding: 14px 14px 12px; background: var(--category); color: var(--forest);
+  text-decoration: none; cursor: pointer }
+/* 右上角的箭头说明这一段能点；悬停时往右挪一点 */
+.seg::after { content: "→"; position: absolute; top: 12px; right: 12px; color: rgba(21, 46, 38, .62);
+  font-size: 14px; line-height: 1.4 }
+.seg:first-child { border-radius: 10px 0 0 10px }
+.seg:last-child { border-radius: 0 10px 10px 0 }
+.seg-n { font: 400 28px/1.1 var(--serif) }
+.seg-n small { margin-left: 4px; color: rgba(21, 46, 38, .75); font: 400 12px/1.2 var(--sans) }
+.seg-t { font-size: 13px; font-weight: 650; line-height: 1.45 }
+.seg:hover { box-shadow: inset 0 0 0 2px rgba(21, 46, 38, .42) }
+.seg:hover .seg-t { text-decoration: underline; text-underline-offset: .25em }
+.seg:hover::after { transform: translateX(3px) }
+.seg:active { filter: brightness(.93) }
+.seg:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px }
+/* 这一类一项都没有：不成比例，占个固定宽度，照样能点过去看空章节 */
+.seg.empty { flex-grow: 0; min-width: 6em; background: transparent; color: var(--hero-ink);
+  box-shadow: inset 0 0 0 1px rgba(251, 244, 229, .4) }
+.seg.empty .seg-n small { color: var(--hero-muted) }
+.seg.empty::after { display: none }
+.seg.empty:hover { box-shadow: inset 0 0 0 2px rgba(251, 244, 229, .75) }
+.seg.empty:focus-visible { outline-color: var(--hero-ink) }
+@media (max-width: 920px) {
+  .seg { padding: 12px 11px 11px }
+  .seg-n { font-size: 24px }
+  .seg-t { font-size: 12px }
+  .seg::after { top: 10px; right: 9px; font-size: 13px }
+}
+/* 再窄，段里就放不下箭头了：会和数字叠在一起 */
+@media (max-width: 740px) {
+  .seg::after { display: none }
+}
 
 .workspace { --jump-offset: 16px; display: grid; grid-template-columns: minmax(170px, .22fr) minmax(0, 1fr);
   align-items: start; gap: clamp(28px, 4.5vw, 64px); margin-top: 44px }
@@ -620,6 +655,7 @@ time, .sec-count, .sec-meta, .skill-n, .legend b, .skill-group h4 span,
 .toc a { display: flex; align-items: center; position: relative; min-height: 38px; padding: 6px 10px;
   border-radius: 7px; font-size: 13px; color: var(--muted); text-decoration: none }
 .toc a:hover, .toc a[aria-current="location"] { background: var(--hover); color: var(--ink) }
+.toc a:active { background: var(--line) }
 .toc a[aria-current="location"] { font-weight: 700 }
 .toc a[aria-current="location"]::before { content: ""; position: absolute; left: 0; height: 16px;
   width: 2px; border-radius: 2px; background: var(--accent) }
@@ -634,6 +670,7 @@ time, .sec-count, .sec-meta, .skill-n, .legend b, .skill-group h4 span,
   color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
   padding: 4px 12px; cursor: pointer; font-size: 12px; font-weight: 650; white-space: nowrap }
 .control:hover, .copy:hover { background: var(--hover); border-color: var(--muted) }
+.control:active, .copy:active { background: var(--line); border-color: var(--muted) }
 .inventory { background: var(--surface); border: 1px solid var(--line); border-radius: 13px }
 .inventory section + section { border-top: 1px solid var(--line) }
 .inventory section { scroll-margin-top: var(--jump-offset) }
@@ -643,6 +680,7 @@ time, .sec-count, .sec-meta, .skill-n, .legend b, .skill-group h4 span,
   border: 0; background: transparent; text-align: left; cursor: pointer }
 .sec-head:focus-visible { outline-offset: -3px; border-radius: 7px }
 .sec-head:hover:not(:disabled), .sec-head[aria-expanded="true"]:not(:disabled) { background: var(--hover) }
+.sec-head:active:not(:disabled) { background: var(--line) }
 .inventory section:first-child .sec-head { border-radius: 12px 12px 0 0 }
 .inventory section:last-child .sec-head[aria-expanded="false"] { border-radius: 0 0 12px 12px }
 .sec-head:disabled { cursor: default; opacity: 1 }
@@ -690,8 +728,9 @@ td .src-line { display: block; margin-top: 2px; color: var(--muted); font: 400 1
 .core-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 8px 12px; margin: 10px 0 8px }
 .core-tools p { margin: 0; color: var(--muted) }
-.core-preview summary { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 0;
-  cursor: pointer; list-style: none; font-weight: 650 }
+.core-preview summary { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 -8px;
+  padding: 4px 8px; cursor: pointer; list-style: none; border-radius: 7px; font-weight: 650 }
+.core-preview summary:hover, .core-preview summary:active { background: var(--hover) }
 .core-preview summary::-webkit-details-marker { display: none }
 .core-preview summary .chev { flex: none; width: 20px; height: 20px; border: 0 }
 .core-preview[open] summary .chev::before { transform: translateY(2px) rotate(225deg) }
@@ -713,6 +752,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6p
   cursor: pointer; list-style: none }
 .skill-row::-webkit-details-marker { display: none }
 .skill-row:hover, .skill-item[open] > .skill-row { background: var(--hover) }
+.skill-row:active { background: var(--line) }
 .skill-row .chev { flex: none; align-self: center; width: 20px; height: 20px; border: 0 }
 .skill-item[open] > .skill-row .chev::before { transform: translateY(2px) rotate(225deg) }
 .skill-name { font: 650 13px/1.55 var(--mono); overflow-wrap: anywhere }
@@ -722,21 +762,31 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6p
 .skill-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 16px; margin: 0 }
 .skill-facts dt { color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1.9 }
 .skill-facts dd { margin: 0; font-size: 14px; line-height: 1.8 }
+/* 「怎么说」是详情里最该被直接拿去用的一句：单独给一个舞台，字放大，左侧一道朱砂 */
+.skill-facts dt.say { grid-column: 1 / -1; margin-top: 12px; line-height: 1.5 }
+.skill-facts dd.say { grid-column: 1 / -1; padding: 2px 0 3px 15px; border-left: 3px solid var(--accent);
+  font-size: 17px; font-weight: 600; line-height: 1.7 }
+.skill-facts dd.say::before { content: "「"; color: var(--muted); margin-left: -.42em }
+.skill-facts dd.say::after { content: "」"; color: var(--muted) }
 .skill-block { margin-top: 12px }
 .skill-block > .label { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 650 }
-/* 详情内部再折一层：情况、子技能太多时收起，摘要行写明数量 */
-.sub-fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface) }
-.sub-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px;
-  cursor: pointer; list-style: none; border-radius: 9px; font-size: 13px; font-weight: 650 }
+/* 详情内部再折一层：情况、子技能太多时收起，摘要行写明数量。
+   做成分隔行而不是盒子套盒子：和清单里的行同一套语言 */
+.sub-fold { border-top: 1px solid var(--line) }
+.sub-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 -8px;
+  padding: 6px 8px; cursor: pointer; list-style: none; border-radius: 7px; font-size: 13px; font-weight: 650 }
 .sub-fold > summary::-webkit-details-marker { display: none }
 .sub-fold > summary:hover { background: var(--hover) }
+.sub-fold > summary:active { background: var(--line) }
 .sub-fold > summary .chev { flex: none; width: 20px; height: 20px; border: 0 }
 .sub-fold[open] > summary .chev::before { transform: translateY(2px) rotate(225deg) }
-.sub-fold-body { padding: 2px 12px 10px }
+.sub-fold-body { padding: 4px 0 8px }
 .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
 .flow .step { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; max-width: 100%;
   padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface);
   font-size: 12px; line-height: 1.6 }
+/* 后面还跟着箭头的步骤框给箭头留位：窄屏上占满一行时，箭头跟在框的右侧，不会被挤到下一行单独成行 */
+.flow .step:not(:last-child) { max-width: calc(100% - 2em) }
 .step-label { color: var(--muted) }
 .arrow { color: var(--muted) }
 .skill-link { color: var(--accent); font: 650 12px/1.6 var(--mono); text-decoration: none;
@@ -778,13 +828,32 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
   .shell { width: calc(100% - 28px) }
   .topbar { min-height: 60px }
   .brand { font-size: 12px }
-  .snapshot { flex-direction: column; align-items: flex-end; gap: 0; text-align: right }
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 23px; border-radius: 15px }
+  .hero { padding: 22px 20px 20px; border-radius: 15px }
   .hero h1 { margin-bottom: 8px }
-  .hero .commit { margin-top: 16px }
-  .distribution { border-left: 0; border-top: 1px solid #567060; padding: 14px 0 0 }
-  .distribution-head { margin-bottom: 9px }
-  .legend { margin-top: 5px }
+  /* 窄屏：标题、副标题、提交时间竖排，日期章缩成一行放在后面 */
+  .hero-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .hero-text { display: contents }
+  .hero .commit { margin-top: 12px }
+  .stamp-wrap { flex-direction: row; align-items: center; gap: 9px; margin-top: 10px }
+  .stamp { flex-direction: row; align-items: baseline; padding: 3px 9px; border-radius: 5px }
+  .stamp-y, .stamp-d { padding: 0; color: var(--hero-ink); font: 500 12px/1.6 var(--sans); letter-spacing: .02em }
+  .stamp-y::after { content: "." }
+  .stamp-wrap .snap-rel { text-align: left }
+  /* 资产条改成四根横条：窄屏里按比例分段太窄，写不下字；长度仍按真实数量 */
+  .band { display: grid; gap: 2px; margin-top: 18px }
+  .band .seg { display: grid; grid-template-columns: minmax(4.9em, auto) minmax(0, 1fr) auto; align-items: center;
+    gap: 10px; min-height: 44px; padding: 0 6px; border-radius: 7px; background: transparent; color: var(--hero-ink) }
+  .band .seg::before { content: ""; grid-column: 2; grid-row: 1; height: 14px; border-radius: 4px;
+    background: linear-gradient(to right, var(--category) var(--w), rgba(251, 244, 229, .16) var(--w)) }
+  .seg-t { grid-column: 1; grid-row: 1 }
+  .band .seg-n { grid-column: 3; grid-row: 1; font: 600 14px/1.4 var(--sans) }
+  .band .seg-n small { margin-left: 3px; color: var(--hero-muted); font-weight: 400 }
+  .band .seg::after { display: none }
+  .band .seg.empty { min-width: 0; box-shadow: none }
+  .band .seg:hover { box-shadow: none }
+  .band .seg:hover .seg-t { text-decoration: none }
+  .band .seg:hover, .band .seg:active { background: rgba(251, 244, 229, .08); filter: none }
+  .band .seg:focus-visible { outline-color: var(--hero-ink); outline-offset: -2px }
   .catalog-head h2 { font-size: 20px }
   .sec-head { grid-template-columns: 6px minmax(0, 1fr) auto 26px; gap: 3px 9px; padding: 9px 11px; min-height: 62px }
   .category-mark { grid-row: span 2; width: 6px }
@@ -810,29 +879,32 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
   .toc a { font-size: 12px }
   .control, .copy { min-height: 44px }
   .skill-row { min-height: 44px }
-  /* 窄屏下裸箭头容易被当成纯文本：给行内箭头加和章节头一致的细边框盒子 */
-  .skill-row .chev, .sub-fold > summary .chev, .core-preview summary .chev {
-    width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px }
   .skill-detail { margin: 0 6px 10px; padding: 12px }
-  .sub-fold-body { padding: 2px 8px 8px }
   .skill-facts { grid-template-columns: minmax(0, 1fr); gap: 0 }
   .skill-facts dt { line-height: 1.6 }
   .cases li { grid-template-columns: minmax(0, 1fr); gap: 0 }
 }
+/* 窄屏或触屏没有悬停提示，裸箭头容易被当成纯文本：给行内箭头加和章节头一致的细边框盒子 */
+@media (max-width: 580px), (hover: none) {
+  .skill-row .chev, .sub-fold > summary .chev, .core-preview summary .chev {
+    width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px }
+}
 /* 状态过渡只为表达状态变化，不加装饰动效 */
 @media (prefers-reduced-motion: no-preference) {
+  .seg { transition: box-shadow .15s ease, filter .15s ease }
+  .seg::after { transition: transform .15s ease }
   .control, .copy, .toc a, .sec-head, .skill-row, .core-preview summary, .sub-fold > summary {
     transition: background-color .15s ease, border-color .15s ease, color .15s ease }
 }
 """
 
-# 折叠、目录、复制和快照相对时间。脚本禁用时，正文保持可读、绝对时刻照常显示。
+# 折叠、目录、复制、资产条跳转和相对时间。脚本禁用时，正文保持可读、绝对时刻照常显示。
 # 折叠记忆存 qi-dash-fold-v2：{sections: 章节开关, skills: 技能详情开关}；换键避免读到旧结构。
 JS = """
 (() => {
   const key = 'qi-dash-fold-v2';
   const sections = [...document.querySelectorAll('.inventory section')];
-  const links = [...document.querySelectorAll('.toc a')];
+  const links = [...document.querySelectorAll('.toc a, .band a')];  // 资产条的每一段和目录是同一套跳转
   const directory = document.querySelector('.directory');
   const toggleAll = document.querySelector('#toggle-all');
   let saved = {};
@@ -874,8 +946,11 @@ JS = """
     save();
     syncToggle();
     target.scrollIntoView();
-    // 键盘跳转后焦点跟着走：章节容器和技能行都收得到焦点，读屏知道「已经到了」
-    if (target.matches('.inventory section, details.skill-item')) target.focus({ preventScroll: true });
+    // 键盘跳转后焦点跟着走，读屏知道「已经到了」。章节容器自己收焦点；
+    // <details> 本身收不到焦点，指向技能或它的子技能时，聚焦技能行那一行
+    const landing = target.matches('.inventory section') ? target
+      : target.closest('details.skill-item')?.querySelector('summary');
+    if (landing) landing.focus({ preventScroll: true });
     markCurrent(section.id);
   }
   // 技能详情的展开状态也记下来，刷新后恢复（原生互斥组会把多开的关上，toggle 事件里如实记录）
@@ -917,8 +992,8 @@ JS = """
       }
     });
   }
-  // 快照有多旧，按打开面板时的时间算：静态快照里的相对表述不能在构建时写死
-  const snapTime = document.querySelector('.snapshot time');
+  // 日期章有多旧，按打开面板时的时间算：静态快照里的相对表述不能在构建时写死
+  const snapTime = document.querySelector('.stamp');
   const snapRel = document.querySelector('.snap-rel');
   if (snapTime && snapRel) {
     const mins = Math.round((Date.now() - new Date(snapTime.dateTime).getTime()) / 60000);
@@ -927,11 +1002,27 @@ JS = """
       if (mins < 60) text = '刚刚生成';
       else if (mins < 60 * 24) text = `${Math.floor(mins / 60)} 小时前生成`;
       else if (mins < 60 * 24 * 7) text = `${Math.floor(mins / 1440)} 天前生成`;
-      else text = `快照 ${Math.floor(mins / 1440)} 天前生成，重新生成即可刷新`;
+      else text = `${Math.floor(mins / 1440)} 天前生成，重新生成即可刷新`;
       snapRel.textContent = text;
       if (mins >= 60 * 24 * 7) snapRel.classList.add('warn');
     }
   }
+  // 「今天 / N 天前」同理：生成时算的那遍只给没脚本的浏览器兜底，这里按打开面板的时间重算。
+  // 写法和生成器一致：相隔 0 天记「今天」，其余记「N 天前」；日期比今天还新（时钟不准）就不动
+  (() => {
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    for (const el of document.querySelectorAll('.rel[data-date]')) {
+      const t = new Date(el.dataset.date);
+      if (Number.isNaN(t)) continue;
+      const n = Math.round((today - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) / 86400000);
+      if (n < 0) continue;
+      el.textContent = n === 0 ? '今天' : `${n} 天前`;
+      el.classList.toggle('fresh', n === 0);
+      const cell = el.closest('td.when');
+      if (cell) cell.classList.toggle('fresh', n === 0);
+    }
+  })();
   let scrollFrame = 0;
   function syncCurrent() {
     scrollFrame = 0;
@@ -1099,6 +1190,45 @@ def src_cell(text: str) -> str:
     return '<td class="meta unset">—</td>'
 
 
+def hero_html(snapshot_time: datetime, repo_last: datetime | None, totals: dict[str, int],
+              categories: dict[str, str], first_section: dict[str, str]) -> str:
+    """首屏：标题、日期章、资产条。
+
+    资产条按类别顺序排，每一段的宽度是真实数量，整段是链接，点了跳到这一类资产的第一个章节。
+    某一类一项都没有时不成比例，占一个固定宽度，照样能点过去看空章节。
+    """
+    names = list(categories.values())
+    listing = ("、".join(names[:-1]) + "和 " + names[-1]) if len(names) > 1 else names[0]
+    total, top = sum(totals.values()), max(totals.values(), default=0)
+    commit_date = fmt_date(repo_last)
+    commit = f'<time datetime="{commit_date}">{commit_date}</time>' if repo_last else commit_date
+    stamp_text = f"{snapshot_time:%Y-%m-%d %H:%M}"
+    segs = []
+    for category, label in categories.items():
+        count = totals[category]
+        width = round(count / top * 100) if top else 0  # 窄屏横条的长度：最多的那一类算 100%
+        segs.append(
+            f'      <a class="seg{"" if count else " empty"}" data-category="{category}" '
+            f'href="#{first_section[category]}" style="flex-grow:{count};--w:{width}%" '
+            f'aria-label="{label} {count} 项"><span class="seg-n">{count}<small>项</small></span>'
+            f'<span class="seg-t">{label}</span></a>')
+    return (
+        '  <div class="hero">\n    <div class="hero-top">\n      <div class="hero-text">\n'
+        '        <h1>资产面板</h1>\n'
+        f'        <p>汇总 Qi 仓库收录的{listing}，<b>共 {total} 项</b>。</p>\n'
+        f'        <p class="commit"><span>仓库最近提交</span>{commit} {rel_html(repo_last)}</p>\n'
+        '      </div>\n      <div class="stamp-wrap">\n'
+        f'        <time class="stamp" datetime="{snapshot_time.isoformat(timespec="minutes")}" '
+        f'title="快照生成于 {stamp_text}" aria-label="快照生成于 {stamp_text}">'
+        f'<span class="stamp-y">{snapshot_time:%Y}</span><span class="stamp-d">{snapshot_time:%m.%d}</span>'
+        '</time>\n'
+        f'        <p class="snap-rel">快照 · {stamp_text}</p>\n'
+        '      </div>\n    </div>\n'
+        f'    <nav class="band" aria-label="按类型统计">\n' + "\n".join(segs) + '\n    </nav>\n'
+        '  </div>\n'
+    )
+
+
 def skills_html(note: list[str], groups: list[dict], scenes: list[dict]) -> str:
     """技能板块正文：按用途分组的清单，点一行原地展开使用详情。"""
     entries = {e["name"] for g in groups for e in g["entries"]}
@@ -1110,18 +1240,27 @@ def skills_html(note: list[str], groups: list[dict], scenes: list[dict]) -> str:
             return f"#skill-{escape(name)}"
         return f"#skill-{escape(owner_of(name))}--{escape(name)}"
 
-    def flow_html(steps: list[dict], owner_of) -> str:
-        """owner_of(名字) 给出它所属的技能；名字存不存在，生成器已经校验过。"""
+    def flow_html(steps: list[dict], owner_of, viewer: str) -> str:
+        """owner_of(名字) 给出子技能所属的技能；名字存不存在，生成器已经校验过。
+        viewer 是正在展示详情的技能：别人的子技能先报它所属的技能，自己的和别的技能本身不用报。"""
         out = []
         for i, step in enumerate(steps):
             if i:
                 out.append('<span class="arrow" aria-hidden="true">→</span>')
-            names = " / ".join(
-                f'<a class="skill-link" href="{anchor(n, owner_of)}">{escape(n)}</a>'
-                for n in step["names"]
-            )
+            names, reported = [], None
+            for n in step["names"]:
+                owner = None if n in entries else owner_of(n)  # 技能本身没有上级
+                if names:
+                    names.append(" / ")
+                if owner and owner != viewer and owner != reported:
+                    names.append(
+                        f'<a class="skill-link" href="{anchor(owner, owner_of)}">{escape(owner)}</a>'
+                        '<span class="step-label" aria-hidden="true">·</span><span class="sr-only">的</span>'
+                    )
+                reported = owner
+                names.append(f'<a class="skill-link" href="{anchor(n, owner_of)}">{escape(n)}</a>')
             label = f'<span class="step-label">{escape(step["label"])}</span>' if step["label"] else ""
-            out.append(f'<span class="step">{label}{names}</span>')
+            out.append(f'<span class="step">{label}{"".join(names)}</span>')
         return f'<span class="flow">{"".join(out)}</span>'
 
     def sub_name(sub: dict) -> str:
@@ -1142,17 +1281,21 @@ def skills_html(note: list[str], groups: list[dict], scenes: list[dict]) -> str:
     def detail(entry: dict) -> str:
         f, name = entry["fields"], entry["name"]
         facts = [("什么时候用", f["什么时候用"])] + ([("怎么说", f["怎么说"])] if "怎么说" in f else [])
-        rows = "".join(f"<dt>{escape(k)}</dt><dd>{escape(v)}</dd>" for k, v in facts)
+        rows = "".join(
+            f'<dt class="say">{escape(k)}</dt><dd class="say">{escape(v)}</dd>' if k == "怎么说"
+            else f"<dt>{escape(k)}</dt><dd>{escape(v)}</dd>"
+            for k, v in facts)
         # 技能自己的流程里写子技能名，默认指它自己的
         def own(n: str) -> str:
             return name
 
         cases = "".join(
-            f'<li><span class="case-name">{escape(c["label"])}</span>{flow_html(c["steps"], own)}</li>'
+            f'<li><span class="case-name">{escape(c["label"])}</span>{flow_html(c["steps"], own, name)}</li>'
             for c in entry["cases"]
         )
         shared = "".join(
-            f'<li><span class="case-name">{escape(s["scene"])}</span>{flow_html(s["steps"], owners.__getitem__)}</li>'
+            f'<li><span class="case-name">{escape(s["scene"])}</span>'
+            f'{flow_html(s["steps"], owners.__getitem__, name)}</li>'
             for s in scenes if name in s["entries"]
         )
         subs = "".join(
@@ -1163,7 +1306,7 @@ def skills_html(note: list[str], groups: list[dict], scenes: list[dict]) -> str:
         return (
             f'<dl class="skill-facts">{rows}</dl>'
             + (f'<div class="skill-block"><p class="label">常规顺序</p>'
-               f'{flow_html(entry["normal"]["steps"], own)}</div>' if entry["normal"] else "")
+               f'{flow_html(entry["normal"]["steps"], own, name)}</div>' if entry["normal"] else "")
             + (fold_block("遇到什么情况", f'<ul class="cases">{cases}</ul>', len(entry["cases"]), 5,
                           f'遇到什么情况 · {len(entry["cases"])} 种情况') if cases else "")
             + (f'<div class="skill-block"><p class="label">和其他技能搭配</p>'
@@ -1287,14 +1430,8 @@ def render() -> str:
     ]
     categories = {"skills": "技能", "plugins": "插件", "prompts": "提示词", "mcp": "MCP 模板"}
     totals = {category: sum(row[3] for row in sections if row[1] == category) for category in categories}
-    mix = "".join(
-        f'<span data-category="{category}" style="flex-grow:{count}"></span>'
-        for category, count in totals.items() if count
-    )
-    legend = "".join(
-        f'<li data-category="{category}"><span>{label}</span><b>{totals[category]}</b></li>'
-        for category, label in categories.items()
-    )
+    first_section = {row[1]: row[0] for row in reversed(sections)}  # 每一类资产排在最前的章节
+    assert all(category in first_section for category in categories), "有的类别没有章节，资产条无处可跳"
     toc = "".join(
         f'<a href="#{sid}"{" class=maintenance" if sid == "plan" else ""}>'
         f'{"MCP 模板" if sid == "mcp" else title}</a>'
@@ -1302,8 +1439,7 @@ def render() -> str:
     )
     inventory = "".join(section(*item) for item in sections)
     snapshot_time = now.astimezone()
-    commit_date = fmt_date(repo_last)
-    commit = f'<time datetime="{commit_date}">{commit_date}</time>' if repo_last else commit_date
+    hero = hero_html(snapshot_time, repo_last, totals, categories, first_section)
 
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1319,25 +1455,9 @@ def render() -> str:
 <div class="shell">
 <header class="topbar">
   <div class="brand"><span class="seal">Qi</span><span>个人 AI 工具配置中心</span></div>
-  <p class="snapshot">快照生成于 <time datetime="{snapshot_time.isoformat(timespec="minutes")}">{snapshot_time:%Y-%m-%d %H:%M}</time><span class="snap-rel"></span></p>
 </header>
 <main>
-  <div class="hero">
-    <div class="hero-main">
-      <h1>可视化资产面板</h1>
-      <p>汇总 Qi 仓库收录的技能、插件、提示词和 MCP 模板。</p>
-      <p class="commit"><span>仓库最近提交</span>{commit} <span>{days_ago(repo_last)}</span></p>
-    </div>
-    <div class="distribution">
-      <div class="distribution-head">
-        <h2>仓库资产</h2>
-        <div class="asset-total"><strong>{sum(totals.values())}</strong><span>项</span></div>
-      </div>
-      <div class="mix" aria-hidden="true">{mix}</div>
-      <ul class="legend" aria-label="按类型统计">{legend}</ul>
-    </div>
-  </div>
-  <div class="workspace">
+{hero}  <div class="workspace">
     <aside class="directory">
       <h2 id="directory-title">快速跳转</h2>
       <nav class="toc" aria-labelledby="directory-title">{toc}</nav>

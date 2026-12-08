@@ -50,7 +50,7 @@
 3. 数据源仅 Qi 仓库，八板块：自研/第三方 skills、自研/第三方 plugins、prompts、核心提示词、MCP 模板、todo 规划 + 顶部统计条；不读本机 `~/.dsh`、`~/.agents` 安装态；
 4. 健康度 = 时间视角（git 最后变更距今天数），无红绿灯；上游版本核对归月度流程，dashboard 不联网不越界；
 5. 刷新 = 手动重跑兜底 + 月度更新流程末尾顺带重生成（已写入 SETUP.md 第 7 步）；不用 git hook（本机态、不提交的改动照样过期）；
-6. 视觉与交互以 [ADR-0001](../docs/adr/0001-dashboard-static-snapshot.md) 为准。2026-11-24 重做资产总览、快捷目录和宽窄屏清单。
+6. 视觉与交互以 [ADR-0001](../docs/adr/0001-dashboard-static-snapshot.md) 为准。2026-11-24 重做资产总览、快捷目录和宽窄屏清单；2026-12-05 评审后精修；2026-12-07 首屏改版（通栏资产条、日期章，见 ADR 第 6 条）。
 
 ## 技能板块决策（2026-12-05 定；首版经 grilling 21 问做出，用户看过后否决，当天重做为二版）
 
@@ -80,3 +80,9 @@
 - [ ] **技能清单二版待用户过目**：11 个技能、50 个子技能的一句话，和 mattpocock 的 8 条「遇到」、impeccable 的 6 条「遇到」，是照作者介绍和原来的 workflows 笔记重写的，没有逐条经用户确认；「怎么说」例句只有 `pdf` 是作者给过的。看完面板有不对的直接说。
 - [ ] **macOS 那台卸载 hallmark、补装或更新 impeccable**：2026-12-05 进货单停用 hallmark，来源改回 pbakaus/impeccable。macOS 的 `~/.zcode/skills/hallmark` 按收录规则在下次月度更新时卸载；那台装没装过 impeccable 没核对过，补装前先查，装了也要更到 4.13.1（取法见进货单该行，Windows 上的做法见当日进展）。Windows 这台没装过 hallmark，无需卸载；impeccable 已于当天从 4.8.0 更新到 4.13.1。
 - [ ] **已装但不在技能清单里的 15 个技能去留**（清单范围跟随进货单，这些不在进货单里）：mattpocock 的 `in-progress` 类 7 个（chief-of-staff、claude-handoff、loop-me、setup-ts-deep-modules、writing-beats、writing-fragments、writing-shape，上游说明「会随时变或消失」）、`misc` 类 4 个（git-guardrails-claude-code、migrate-to-shoehorn、scaffold-exercises、setup-pre-commit）、已归档的 resolving-merge-conflicts（上游 v1.3.0 移出，无替代品）、来源不在进货单的 3 个（agent-reach、apple-reminders、ima-skill）。想收哪个，先按规则进进货单，再补一条速查。
+- [ ] 首屏改版后没做的三个方向待定：③ 展开动效、⑤ 清单的账本感、⑥「按装机步骤看」的视角。（改版本体 2026-12-07 落进生成器——通栏资产条、日期章、「怎么说」引言条、标题改「资产面板」、相对时间按打开面板时间算；12-08 用户确认收尾、改动提交推送，仓库外临时残留同日清空。设计定稿见 ADR 第 6 条，过程见 progress.md。）
+- [ ] **`gpt-taste` 是否收录**：用户 2026-12-05 点名要用它。它是 taste 系列做落地页的经典款，和面板「零依赖、不联网、无脚本可用」的决策冲突，这次只借了它的通用纪律，没装也没进进货单。
+- [ ] **评审提出的三个待议问题**：「变更 今天」的朱砂高亮要不要在首屏「仓库最近提交」旁边统一；要不要给「装机核对」这个场景单独一个入口；「不做搜索」的边界（现在 50 个子技能）要不要现在写进 ADR。
+- [ ] **设计六步招式待用户过目**：2026-12-07 把三个设计技能的六步流程写进 `docs/workflows.md`（场景表一行进面板，表下是逐步的展开说明），每步说法都对照过作者原文，改了草稿里五处（见 progress.md 当日进展）。待定两件：(1) 第 2→3 步的分工——`design-taste-frontend` 自己发牌定方向，第 2 步只能带进去配色和字体，这是整条流程最弱的一环；备选是拆成两条各五步（官网只走 `design-taste-frontend`，工作界面只走 `frontend-design`）。先用一个真实项目跑一遍再定。(2) 后台、面板这类工作界面不在这一条里，要不要单独补一条。
+- [ ] **本机 `frontend-design` 不是进货单登记的那个**：2026-12-07 查明，Windows 这台的 `~/.agents/skills/frontend-design-3-0.1.0/` 是技能市场装的同名转载（带市场的 `_meta.json`，slug `frontend-design-3`，2026-02-12 发布），正文和 anthropics/skills 历史上四版都对不上。按 SETUP.md 应该从官方仓库取 `skills/frontend-design/`。去留待用户定；macOS 那台没查。速查和这次的六步都是按官方版写的。
+- [ ] **`taste` 本机落后上游**：Windows 这台 2026-11-02 装的是 v2，上游 2026-11-07 发了 2.5.1，流程重写（改成「发牌，不凭品味挑」，加了收尾闸门），说明里的适用范围是公司网站类页面（官网、产品页、店铺、酒店等），不再提仪表盘这类工作界面。等月度更新带上后，看速查里它的两句话要不要跟着改；macOS 那台没查。

@@ -194,9 +194,11 @@ def test_render(bd, note, groups, scenes):
             '<span class="skill-one">一套流程技能</span><span class="skill-n">3 个子技能</span>') in html
     assert '<span class="skill-name">single</span><span class="skill-one">处理文档</span><span class="skill-n">1 个子技能</span>' in html
     assert html.count('class="skill-alias"') == 1, "条目名和进货单名一样时不显示别名"
+    # 「怎么说」是详情里最该被直接拿去用的一句：单独标出来，好给它一个舞台
     assert ('<dl class="skill-facts"><dt>什么时候用</dt><dd>做项目的时候</dd>'
-            '<dt>怎么说</dt><dd>suite 从哪开始</dd></dl>') in html
-    assert '<dt>什么时候用</dt><dd>有文档的时候</dd><dt>怎么说</dt><dd>帮我把这份文档整理一下</dd>' in html
+            '<dt class="say">怎么说</dt><dd class="say">suite 从哪开始</dd></dl>') in html
+    assert ('<dt>什么时候用</dt><dd>有文档的时候</dd>'
+            '<dt class="say">怎么说</dt><dd class="say">帮我把这份文档整理一下</dd>') in html
     # 常规顺序：步骤说明 + 可点的技能名，多个候选用 / 隔开
     assert ('<p class="label">常规顺序</p><span class="flow">'
             '<span class="step"><span class="step-label">先问清</span><a class="skill-link" href="#skill-suite--ask">ask</a></span>'
@@ -214,6 +216,22 @@ def test_render(bd, note, groups, scenes):
     assert '<a class="skill-link" href="#skill-suite--ask">ask</a>' in html
     assert '<a class="skill-link" href="#skill-suite--build">build</a>' in html
     assert '<a class="skill-link" href="#skill-single--build">build</a>' not in html, "重名的子技能不能被场景表引用"
+
+    # 跨技能场景里写了别人的子技能：先报它所属的技能；在谁的详情里，就不报谁自己的
+    def owned(sub: str) -> str:
+        return ('<a class="skill-link" href="#skill-suite">suite</a>'
+                '<span class="step-label" aria-hidden="true">·</span><span class="sr-only">的</span>'
+                f'<a class="skill-link" href="#skill-suite--{sub}">{sub}</a>')
+
+    assert html.count(owned("ask")) == 1, "「改一改」里的 ask 属于 suite：只在 single 的详情里报所属技能"
+    # 一步里混着技能本身和别人的子技能：技能本身没有上级，它后面的子技能要重新报
+    mixed = bd.parse_scenes("## 场景 × 推荐 Flow\n| 做东西 | 一起 `ask` / `single` / `plan` |\n", groups, "test.md")
+    mixed_html = bd.skills_html([], groups, mixed)
+    alone = ('<a class="skill-link" href="#skill-suite--ask">ask</a> / '
+             '<a class="skill-link" href="#skill-single">single</a> / '
+             '<a class="skill-link" href="#skill-suite--plan">plan</a>')
+    reported = owned("ask") + " / " + '<a class="skill-link" href="#skill-single">single</a>' + " / " + owned("plan")
+    assert mixed_html.count(alone) == 1 and mixed_html.count(reported) == 1
     # 子技能：一句话；有上游的名称是链接，没有的是普通文字
     assert ('<p class="label">3 个子技能</p><ul class="subs">'
             '<li id="skill-suite--ask"><a class="sub-name" href="https://example.com/ask" target="_blank" rel="noopener">ask</a>'
@@ -226,6 +244,23 @@ def test_render(bd, note, groups, scenes):
     bare = bd.skills_html([], groups, [])
     assert "skills-note" not in bare and "和其他技能搭配" not in bare
     assert bare.count('<details class="skill-item"') == 2
+    # 详情内部再折一层：情况超过 5 组、子技能超过 6 个才折，摘要行写明数量；
+    # 折层不带 name，不进技能行的互斥组
+    more = GOOD.replace("> 遇到 大活：`plan` → `build`",
+                        "> 遇到 大活：`plan` → `build`\n" + "\n".join(
+                            f"> 遇到 情况{i}：`ask` → `plan`" for i in range(3, 8)))
+    more = more.replace("#### plan\n> 干什么：画地图",
+                        "#### plan\n> 干什么：画地图\n" + "\n".join(
+                            f"#### n{i}\n> 干什么：第 {i} 个" for i in range(4, 8)))
+    _, more_groups = bd.parse_skill_guide(more, "test.md")
+    more_html = bd.skills_html([], more_groups, [])
+    assert ('<details class="skill-block sub-fold"><summary><span class="chev" aria-hidden="true"></span>'
+            '<span>遇到什么情况 · 7 种情况</span></summary><div class="sub-fold-body"><ul class="cases">'
+            ) in more_html
+    assert ('<details class="skill-block sub-fold"><summary><span class="chev" aria-hidden="true"></span>'
+            '<span>7 个子技能</span></summary><div class="sub-fold-body"><ul class="subs">') in more_html
+    assert '<p class="label">7 个子技能</p>' not in more_html
+    assert 'sub-fold" name=' not in more_html
     # 转义：值里的尖括号不能变成标签（注进「什么时候用」，它的上限够放这段）
     evil = GOOD.replace("> 什么时候用：有文档的时候", "> 什么时候用：有文档的时候 <script>alert(1)</script> <b>x</b>")
     _, evil_groups = bd.parse_skill_guide(evil, "test.md")
@@ -260,17 +295,87 @@ def test_real_files(bd):
     assert len(ids) == len(set(ids)) == total + subs, "技能或子技能的 id 重复"
     links = set(re.findall(r'class="skill-link" href="#([^"]+)"', html))
     assert links <= set(ids), sorted(links - set(ids))
+    # 情况超过 5 组、子技能超过 6 个的技能，详情里要折起来；折层数量和数据对得上
+    folds = sum(len(e["cases"]) > 5 for e in entries) + sum(len(e["subs"]) > 6 for e in entries)
+    assert folds and html.count('<details class="skill-block sub-fold">') == folds, "折叠层的数量对不上"
     for section in ("tp-skills", "guide"):  # 旧的三个技能板块已经合成一个
         assert f'<section id="{section}"' not in html
 
     def section_count(sid):
         return int(re.search(rf'<section id="{sid}"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S).group(1))
 
-    legend = [int(x) for x in re.findall(r'<li data-category="\w+"><span>[^<]*</span><b>(\d+)</b>', html)]
-    assert legend and sum(legend) == int(re.search(r'<strong>(\d+)</strong><span>项</span>', html).group(1))
-    legend_skills = int(re.search(r'<li data-category="skills"><span>[^<]*</span><b>(\d+)</b>', html).group(1))
-    assert legend_skills == section_count("skills") == total, "首屏的技能数应该等于技能条目数"
-    print(f"  真实文件：{total} 个技能、{subs} 个子技能、{len(scenes)} 个跨技能场景，首屏资产 {sum(legend)} 项")
+    # 首屏资产条：四段按类别排、数量真实、每段指向存在的章节，合计等于副标题里的总数
+    segs = re.findall(r'<a class="seg( empty)?" data-category="(\w+)" href="#([\w-]+)" style="flex-grow:(\d+);--w:(\d+)%"', html)
+    assert [s[1] for s in segs] == ["skills", "plugins", "prompts", "mcp"], "资产条的类别或顺序不对"
+    assert not any(s[0] for s in segs)
+    counts = {s[1]: int(s[3]) for s in segs}
+    assert sum(counts.values()) == int(re.search(r"<b>共 (\d+) 项</b>", html).group(1))
+    assert counts["skills"] == section_count("skills") == total, "首屏的技能数应该等于技能条目数"
+    section_ids = set(re.findall(r'<section id="([^"]+)"', html))
+    assert all(s[2] in section_ids for s in segs), "资产条的每一段都要指向存在的章节"
+    per_category: dict[str, int] = {}
+    for category, count in re.findall(r'<section id="[\w-]+" data-category="(\w+)"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S):
+        per_category[category] = per_category.get(category, 0) + int(count)
+    assert counts == {c: per_category[c] for c in counts}, "某一类的数量应该等于它各章节数量之和"
+    top = max(counts.values())
+    assert [int(s[4]) for s in segs] == [round(int(s[3]) / top * 100) for s in segs], "窄屏横条的长度不对"
+    shown = re.findall(r'aria-label="[^"]+"><span class="seg-n">(\d+)<small>', html)
+    assert [int(n) for n in shown] == [int(s[3]) for s in segs], "段里显示的数量要和分宽用的数量一致"
+    assert html.count('<dt class="say">怎么说</dt>') == html.count('<dd class="say">') >= 1
+    # 每个相对时间都带着日期，页面打开时脚本才能按当时的时间重算
+    rels = re.findall(r'<span class="rel( fresh)?" data-date="(\d{4}-\d\d-\d\d)">', html)
+    assert rels and html.count('<span class="rel') == len(rels), "有不带日期的相对时间"
+    print(f"  真实文件：{total} 个技能、{subs} 个子技能、{len(scenes)} 个跨技能场景，"
+          f"首屏资产 {sum(counts.values())} 项（{' / '.join(str(c) for c in counts.values())}），相对时间 {len(rels)} 处")
+
+
+def test_hero(bd):
+    """首屏：资产条按真实数量分宽、每段指向这一类的第一个章节，某一类是 0 项也不消失；相对时间带上日期。"""
+    from datetime import datetime, timezone
+
+    categories = {"skills": "技能", "plugins": "插件", "prompts": "提示词", "mcp": "MCP 模板"}
+    # 插件、提示词各有两个章节：资产条该指向排在最前的那个
+    first = {"skills": "skills", "plugins": "plugins", "prompts": "prompts", "mcp": "mcp", "plan": "plan"}
+    snap = datetime(2026, 12, 7, 21, 30, tzinfo=timezone.utc)
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    day = today.strftime("%Y-%m-%d")
+
+    html = bd.hero_html(snap, today, {"skills": 11, "plugins": 3, "prompts": 10, "mcp": 3}, categories, first)
+    assert "<h1>资产面板</h1>" in html and "可视化资产面板" not in html
+    assert "<b>共 27 项</b>" in html and "技能、插件、提示词和 MCP 模板" in html
+    segs = re.findall(
+        r'<a class="seg( empty)?" data-category="(\w+)" href="#([\w-]+)" style="flex-grow:(\d+);--w:(\d+)%" aria-label="([^"]+)">',
+        html)
+    assert [(s[1], int(s[3]), s[2], s[5]) for s in segs] == [
+        ("skills", 11, "skills", "技能 11 项"), ("plugins", 3, "plugins", "插件 3 项"),
+        ("prompts", 10, "prompts", "提示词 10 项"), ("mcp", 3, "mcp", "MCP 模板 3 项")]
+    assert [int(s[4]) for s in segs] == [100, 27, 91, 27], "窄屏横条的长度：最多的那一类算 100%"
+    assert re.findall(r'aria-label="[^"]+"><span class="seg-n">(\d+)<small>', html) == ["11", "3", "10", "3"], \
+        "段里显示的数量要和分宽、读屏用的数量一致"
+    # 日期章只记生成的时刻；下面那行留给没脚本的浏览器，有脚本时换成「多久以前」
+    assert (f'<time class="stamp" datetime="2026-12-07T21:30+00:00" title="快照生成于 2026-12-07 21:30" '
+            'aria-label="快照生成于 2026-12-07 21:30"><span class="stamp-y">2026</span>'
+            '<span class="stamp-d">12.07</span></time>') in html
+    assert '<p class="snap-rel">快照 · 2026-12-07 21:30</p>' in html
+    assert (f'<p class="commit"><span>仓库最近提交</span><time datetime="{day}">{day}</time> '
+            f'<span class="rel fresh" data-date="{day}">今天</span></p>') in html
+
+    # 某一类一项都没有：占个固定宽度，照样指向它的章节；全部为 0 也不能除零
+    zero = bd.hero_html(snap, None, {"skills": 4, "plugins": 0, "prompts": 2, "mcp": 0}, categories, first)
+    assert ('<a class="seg empty" data-category="plugins" href="#plugins" style="flex-grow:0;--w:0%" '
+            'aria-label="插件 0 项">') in zero
+    assert '<a class="seg" data-category="skills"' in zero and zero.count('class="seg empty"') == 2
+    assert "<b>共 6 项</b>" in zero and "<p class=\"commit\"><span>仓库最近提交</span>未提交 —</p>" in zero
+    assert bd.hero_html(snap, None, dict.fromkeys(categories, 0), categories, first).count("--w:0%") == 4
+
+    # 相对时间：生成时算一遍当兜底，同时带上日期
+    old = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    assert re.fullmatch(r'<span class="rel" data-date="2026-11-21">\d+ 天前</span>', bd.rel_html(old))
+    assert bd.rel_html(None) == "—"
+    assert (f'<td class="when fresh" data-label="变更"><time title="{day}" datetime="{day}">'
+            f'<span class="rel fresh" data-date="{day}">今天</span><span class="d"> · {today:%m-%d}</span></time></td>') == bd.when_cell(today)
+    assert '<td class="when" data-label="变更"><time title="2026-11-21"' in bd.when_cell(old)
+    assert 'class="when fresh"' not in bd.when_cell(old)
 
 
 def main():
@@ -280,6 +385,7 @@ def main():
         ("跨技能场景", None),
         ("和进货单对账", None),
         ("技能板块渲染", None),
+        ("首屏与相对时间", None),
         ("进货单技能名", None),
         ("仓库真实文件", None),
     ]
@@ -293,6 +399,7 @@ def main():
     test_coverage(bd, groups)
     scenes = bd.parse_scenes(SCENES, groups, "test.md")
     test_render(bd, ["说明一行。"], groups, scenes)
+    test_hero(bd)
     test_inventory(bd)
     test_real_files(bd)
     print(f"全部通过：{len(checks)} 组检查")
