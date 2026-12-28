@@ -51,6 +51,7 @@
 4. 健康度 = 时间视角（git 最后变更距今天数），无红绿灯；上游版本核对归月度流程，dashboard 不联网不越界；
 5. 刷新 = 手动重跑兜底 + 月度更新流程末尾顺带重生成（已写入 SETUP.md 第 7 步）；不用 git hook（本机态、不提交的改动照样过期）；
 6. 视觉与交互以 [ADR-0001](../docs/adr/0001-dashboard-static-snapshot.md) 为准。2026-11-24 重做资产总览、快捷目录和宽窄屏清单；2026-12-05 评审后精修；2026-12-07 首屏改版（通栏资产条、日期章，见 ADR 第 6 条）。
+7. 2026-12-28 新增「工作六步法」板块（grilling 三轮后用户定）：数据源是原样收录的一页 `docs/work-six-steps.html`，**正文一字不动，只由用户亲手改**，自测里存着它的指纹；不重复抄进 `prompts/`，根 AGENTS.md 的 Prompt library 指过去；面板自己排版（提示词框可复制、六步一行一步、行上复制、点开看全文），不整页嵌入；资产条新开一类、按步数计，板块排在「核心提示词」后、MCP 前；不另起 ADR，在 ADR-0001 第 2、6 条带日期补记。
 
 ## 技能板块决策（2026-12-05 定；首版经 grilling 21 问做出，用户看过后否决，当天重做为二版）
 
@@ -81,6 +82,7 @@
 - [ ] **macOS 那台卸载 hallmark、补装或更新 impeccable**：2026-12-05 进货单停用 hallmark，来源改回 pbakaus/impeccable。macOS 的 `~/.zcode/skills/hallmark` 按收录规则在下次月度更新时卸载；那台装没装过 impeccable 没核对过，补装前先查，装了也要更到 4.13.1（取法见进货单该行，Windows 上的做法见当日进展）。Windows 这台没装过 hallmark，无需卸载；impeccable 已于当天从 4.8.0 更新到 4.13.1。
 - [ ] **已装但不在技能清单里的 15 个技能去留**（清单范围跟随进货单，这些不在进货单里）：mattpocock 的 `in-progress` 类 7 个（chief-of-staff、claude-handoff、loop-me、setup-ts-deep-modules、writing-beats、writing-fragments、writing-shape，上游说明「会随时变或消失」）、`misc` 类 4 个（git-guardrails-claude-code、migrate-to-shoehorn、scaffold-exercises、setup-pre-commit）、已归档的 resolving-merge-conflicts（上游 v1.3.0 移出，无替代品）、来源不在进货单的 3 个（agent-reach、apple-reminders、ima-skill）。想收哪个，先按规则进进货单，再补一条速查。
 - [ ] 首屏改版后没做的三个方向待定：③ 展开动效、⑤ 清单的账本感、⑥「按装机步骤看」的视角。（改版本体 2026-12-07 落进生成器——通栏资产条、日期章、「怎么说」引言条、标题改「资产面板」、相对时间按打开面板时间算；12-08 用户确认收尾、改动提交推送，仓库外临时残留同日清空。设计定稿见 ADR 第 6 条，过程见 progress.md。）
+- [ ] **`prompts/` 里和工作六步法相近的条目怎么摆**：`cross-domain-analogy`（跨领域同构核查）和六步法第一步「探索」方向相近，`first-principles-explain`、`problem-definition-check` 和第二步「聚焦」沾边。文字不同、不是重复，2026-12-28 收录六步法时没动它们。按「只收正在用的」的规矩，是并存还是只留一处，待用户定。
 - [ ] **`gpt-taste` 是否收录**：用户 2026-12-05 点名要用它。它是 taste 系列做落地页的经典款，和面板「零依赖、不联网、无脚本可用」的决策冲突，这次只借了它的通用纪律，没装也没进进货单。
 - [ ] **评审提出的三个待议问题**：「变更 今天」的朱砂高亮要不要在首屏「仓库最近提交」旁边统一；要不要给「装机核对」这个场景单独一个入口；「不做搜索」的边界（现在 50 个子技能）要不要现在写进 ADR。
 - [ ] **设计六步招式待用户过目**：2026-12-07 把三个设计技能的六步流程写进 `docs/workflows.md`（场景表一行进面板，表下是逐步的展开说明），每步说法都对照过作者原文，改了草稿里五处（见 progress.md 当日进展）。待定两件：(1) 第 2→3 步的分工——`design-taste-frontend` 自己发牌定方向，第 2 步只能带进去配色和字体，这是整条流程最弱的一环；备选是拆成两条各五步（官网只走 `design-taste-frontend`，工作界面只走 `frontend-design`）。先用一个真实项目跑一遍再定。(2) 后台、面板这类工作界面不在这一条里，要不要单独补一条。

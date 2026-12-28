@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""dashboard 生成器的自测，重点是「技能」板块：速查文件的解析、校验、和进货单的对账、渲染。
+"""dashboard 生成器的自测，重点是「技能」板块（速查文件的解析、校验、和进货单的对账、渲染）
+和「工作六步法」板块（那一页原样收录：指纹、逐字比对、结构坏了要报错）。
 
 用法：python tools/test-build-dashboard.py   （退出码 0 = 全部通过）
 
 只读仓库文件，不写任何东西，不生成 dashboard.html。
 """
 
+import hashlib
 import importlib.util
 import re
 import sys
+from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 # 载入生成器时不要在 tools/ 下留字节码缓存
@@ -278,6 +282,92 @@ def test_inventory(bd):
                       "impeccable", "mattpocock 全集", "neat-freak"}, listed
 
 
+# 收录时那一页的指纹（换行按 LF 算，不受各机器 git 设置影响）。它变了，说明有人动过 docs/work-six-steps.html：
+# 那一页约定原样收录、一字不动——确认是仓库所有者亲手改的，再把这里换成报错里给的新值。
+SIX_SHA256 = "e2e27f486c36dedebd3489b26de7462ae8a244926d983368f9cd18f93f564cf7"
+
+
+class _PageTexts(HTMLParser):
+    """测试用，故意和生成器的读法分开写：页面里 h1/h2/h3/p/blockquote/li/textarea 的文字原样收下，不跳过任何区域。"""
+
+    TAGS = {"h1", "h2", "h3", "p", "blockquote", "li", "textarea"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.buf, self.items = None, []
+
+    def handle_starttag(self, tag, attrs):
+        if self.buf is None and tag in self.TAGS:
+            self.buf = [tag, []]
+
+    def handle_endtag(self, tag):
+        if self.buf and self.buf[0] == tag:
+            self.items.append((tag, "".join(self.buf[1])))
+            self.buf = None
+
+    def handle_data(self, data):
+        if self.buf:
+            self.buf[1].append(data)
+
+
+def test_six_steps(bd):
+    """工作六步法：那一页没被动过；读出来的结构对；原页每段文字在面板里逐字都在、提示词能整段复制；结构坏了要报错。"""
+    raw = (REPO / bd.SIX_FILE).read_bytes()
+    digest = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+    assert digest == SIX_SHA256, (
+        f"{bd.SIX_FILE} 和收录时不一样了。它约定原样收录、一字不动："
+        f"确认是仓库所有者亲手改的，再把 SIX_SHA256 换成 {digest}")
+    text = raw.decode("utf-8")
+    page = bd.parse_six_page(text)
+    assert [b["kind"] for b in page["blocks"]] == ["part", "part", "part", "steps", "part"], "原页五个部分的顺序"
+    assert [b["id"] for b in page["blocks"] if b["kind"] == "part"] == ["start", "write", "example", "case"]
+    steps = next(b for b in page["blocks"] if b["kind"] == "steps")["steps"]
+    part_prompts = sum(k == "prompt" for b in page["blocks"] if b["kind"] == "part" for k, _ in b["items"])
+    assert len(steps) == 6 and part_prompts == 4, "六步，加上快速开始、通用写作和写作示范里的两段"
+    assert [s["quote"] for s in steps].count("") == 5, "只有第一步带格言"
+
+    html = bd.render()
+    board = html[html.index('<section id="six-steps"'):html.index('<section id="mcp"')]
+    texts = _PageTexts()
+    texts.feed(text)
+    # 测试这边的读法先自证：收到的段数 = 页面里这些标签出现的次数，一段都没漏
+    tags = ("h1", "h2", "h3", "p", "blockquote", "li")
+    assert len(texts.items) == text.count("<textarea") + sum(text.count(f"<{t}>") for t in tags)
+    for tag, value in texts.items:
+        if tag == "textarea":
+            assert board.count(f'<pre class="six-prompt-text">{escape(value)}</pre>') == 1, f"提示词原文变了：{value[:16]}…"
+            assert board.count(f'<template class="p-body">{escape(value)}</template>') == 1, f"这段要能整段复制：{value[:16]}…"
+        else:
+            flat = re.sub(r"\s+", " ", value).strip()
+            assert escape(flat) in board, f"原页这段文字在面板里找不到：{flat[:24]}…"
+    assert board.count('<details class="six-step"') == 6 == board.count(' name="six-step"'), "六步一步一行，同时只开一行"
+    assert '<span class="sec-count">6 步</span>' in board
+    anchors = [board.index(f'id="{a}"') for a in ("six-start", "six-write", "six-example", "six-list", "six-case")]
+    assert anchors == sorted(anchors), "板块里的顺序要和原页一致"
+
+    def expect_page_error(broken, *words):
+        try:
+            bd.parse_six_page(broken, "page.html")
+        except bd.PageError as exc:
+            assert all(w in str(exc) for w in words), f"报错信息对不上：{exc!r} 里找不到 {words}"
+            return
+        raise AssertionError(f"应当报错却没有报：{words}")
+
+    expect_page_error(" \n", "空的")
+
+    def prompts_of(parsed):
+        return ([v for b in parsed["blocks"] if b["kind"] == "part" for k, v in b["items"] if k == "prompt"]
+                + [s["prompt"] for b in parsed["blocks"] if b["kind"] == "steps" for s in b["steps"]])
+
+    # 漏写一个收尾标签：那段提示词在外层关掉时收尾，文字一个不少，也不串进别的段
+    assert prompts_of(bd.parse_six_page(text.replace("</textarea>", "", 1))) == prompts_of(page)
+    # 某一步的提示词整个没了：报错并指明是第几步
+    expect_page_error(re.sub(r'<textarea id="text6"[^>]*>.*?</textarea>', "", text, count=1, flags=re.S), "第 2 步")
+    expect_page_error(text.replace('class="six"', 'class="sx"'), "没找到六步法")
+    expect_page_error(text.replace("一、探索", "一、探索 /Users/x/y"), "本机路径")
+    print(f"  工作六步法：指纹一致，{len(steps)} 步、{len(steps) + part_prompts} 段提示词，原页 {len(texts.items)} 段文字逐字都在")
+
+
 def test_real_files(bd):
     """仓库里的真实文件：速查和进货单对得上，整页能生成，清单行、可点的名字都对得上。"""
     note, groups, _ = bd.collect_skill_guide()
@@ -304,17 +394,22 @@ def test_real_files(bd):
     def section_count(sid):
         return int(re.search(rf'<section id="{sid}"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S).group(1))
 
-    # 首屏资产条：四段按类别排、数量真实、每段指向存在的章节，合计等于副标题里的总数
-    segs = re.findall(r'<a class="seg( empty)?" data-category="(\w+)" href="#([\w-]+)" style="flex-grow:(\d+);--w:(\d+)%"', html)
-    assert [s[1] for s in segs] == ["skills", "plugins", "prompts", "mcp"], "资产条的类别或顺序不对"
+    # 首屏资产条：五段按类别排、数量真实、每段指向存在的章节，合计等于副标题里的总数
+    segs = re.findall(r'<a class="seg( empty)?" data-category="([\w-]+)" href="#([\w-]+)" style="flex-grow:(\d+);--w:(\d+)%"', html)
+    assert [s[1] for s in segs] == ["skills", "plugins", "prompts", "six-steps", "mcp"], "资产条的类别或顺序不对"
     assert not any(s[0] for s in segs)
     counts = {s[1]: int(s[3]) for s in segs}
     assert sum(counts.values()) == int(re.search(r"<b>共 (\d+) 项</b>", html).group(1))
     assert counts["skills"] == section_count("skills") == total, "首屏的技能数应该等于技能条目数"
+    assert counts["six-steps"] == section_count("six-steps") == 6, "首屏的六步法数应该等于页面里的步骤数"
+    order = re.findall(r'<section id="([\w-]+)"', html)
+    assert order == ["skills", "plugins", "tp-plugins", "prompts", "core-prompt", "six-steps", "mcp", "plan"], order
+    toc = re.search(r'<nav class="toc"[^>]*>(.*?)</nav>', html, re.S).group(1)
+    assert re.findall(r'href="#([\w-]+)"', toc) == order, "目录要和章节同一顺序"
     section_ids = set(re.findall(r'<section id="([^"]+)"', html))
     assert all(s[2] in section_ids for s in segs), "资产条的每一段都要指向存在的章节"
     per_category: dict[str, int] = {}
-    for category, count in re.findall(r'<section id="[\w-]+" data-category="(\w+)"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S):
+    for category, count in re.findall(r'<section id="[\w-]+" data-category="([\w-]+)"[^>]*>.*?<span class="sec-count">(\d+)', html, re.S):
         per_category[category] = per_category.get(category, 0) + int(count)
     assert counts == {c: per_category[c] for c in counts}, "某一类的数量应该等于它各章节数量之和"
     top = max(counts.values())
@@ -386,6 +481,7 @@ def main():
         ("和进货单对账", None),
         ("技能板块渲染", None),
         ("首屏与相对时间", None),
+        ("工作六步法", None),
         ("进货单技能名", None),
         ("仓库真实文件", None),
     ]
@@ -400,6 +496,7 @@ def main():
     scenes = bd.parse_scenes(SCENES, groups, "test.md")
     test_render(bd, ["说明一行。"], groups, scenes)
     test_hero(bd)
+    test_six_steps(bd)
     test_inventory(bd)
     test_real_files(bd)
     print(f"全部通过：{len(checks)} 组检查")

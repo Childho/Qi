@@ -1,0 +1,254 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>我与 AI 协作的方法论 · 六步法</title><style>*{box-sizing:border-box}
+:root{--ink:#182337;--blue:#2949b6;--muted:#54627a;--paper:#f3f6fd;--edge:#d7dfef;--serif:"Songti SC","STSong","Noto Serif CJK SC",serif}
+html{scroll-padding-top:32px}
+body{font:17px/1.85 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);margin:0}
+.wrap{width:min(1120px,89%);margin:auto}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;min-height:42px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:550}
+button:hover{background:#e5ecff;color:var(--blue)}
+a{text-decoration:none}a:hover{color:var(--blue)}
+:focus-visible{outline:3px solid #bd4d23;outline-offset:3px}
+header{background:#f3f6ff;overflow:hidden}
+.banner,.brand,.actions,footer{display:flex;align-items:center}
+.banner,footer{justify-content:space-between}
+.banner{height:76px;border-bottom:1px solid var(--edge)}
+.brand{font-weight:650;gap:10px;font-size:19px;letter-spacing:.09em}
+#print{color:var(--muted)}
+.hero{position:relative;padding:53px 0 61px}
+.wave{position:absolute;width:43%;right:-4%;top:50%;transform:translateY(-50%)}
+h1,h2,h3,p,blockquote{margin:0}
+h1{font:700 clamp(38px,4.75vw,62px)/1.26 var(--serif);letter-spacing:.01em;position:relative}
+.hero p{position:relative;margin-top:21px;color:#374966;max-width:58%;text-wrap:pretty}
+.layout{display:grid;grid-template-columns:190px minmax(0,790px);gap:clamp(40px,7vw,104px);padding:52px 0 60px}
+aside{align-self:start;position:sticky;top:24px;max-height:calc(100vh - 40px);overflow-y:auto}
+nav{display:grid;font-size:15px;line-height:1.4;color:var(--muted);border-left:1px solid var(--edge);margin-left:2px}
+nav a{padding:10px 14px 10px 20px;display:flex;align-items:center;gap:13px;border-left:3px solid transparent;margin-left:-2px;font-weight:550}
+nav a.sub{font-size:14px;font-weight:450}
+nav a b{color:#7987a1;font:italic 15px Georgia,serif}
+nav a:hover,nav a[aria-current]{background:#f2f6ff;color:var(--blue)}
+nav a[aria-current]{border-color:var(--blue);font-weight:650}
+nav a[aria-current] b{color:inherit}
+#menu{display:none}
+main{min-width:0}
+h2{font-weight:650;font-size:clamp(23px,2vw,28px);line-height:1.5;letter-spacing:.01em;text-wrap:balance}
+section>p{margin-top:15px;color:#45516a}
+section+section,.six,.six+section{border-top:1px solid var(--edge);margin-top:48px;padding-top:42px}
+h3,.six section h2{font-size:20px;font-weight:600;line-height:1.55;margin-top:26px}
+.six>h2{font:700 clamp(24px,2.5vw,34px)/1.4 var(--serif);color:var(--blue)}
+.six section+section{margin-top:32px;padding-top:6px;border-top:none}
+blockquote{margin:20px 0;padding-left:18px;border-left:3px solid #ee7442;font:600 20px/1.75 var(--serif)}
+.pad{background:var(--paper);border-radius:14px;padding:14px 23px 20px;margin:22px 0 12px;box-shadow:inset 0 0 0 1px #e1e8f9}
+.actions{gap:6px;border-bottom:1px solid var(--edge);padding-bottom:12px;margin-bottom:14px}
+label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:14px;cursor:text;margin-right:auto}
+.copy{background:var(--blue);color:white;padding:0 19px}
+.copy:hover{background:#193896;color:white}
+[hidden],.paper{display:none}
+textarea{width:100%;display:block;border:none;background:transparent;resize:none;padding:3px 0;font:inherit;line-height:1.85;color:#1c3052;overflow:hidden;border-radius:5px}
+textarea:focus-visible{outline:2px solid #7994ee;outline-offset:5px}
+textarea::selection{background:#c4d5ff}
+ol{list-style-position:inside;padding:0;color:var(--blue);font-weight:550}
+footer{border-top:1px solid var(--edge);margin-top:56px;padding-top:24px;color:var(--muted);font-size:14px}
+#status:not(:empty){position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#182337;color:white;z-index:4;border-radius:10px;padding:10px 18px;font-size:15px;width:max-content;max-width:90%}
+@media(max-width:850px){
+html{scroll-padding-top:73px}.wrap{width:90%}.layout{display:block;padding-top:0}.banner{height:60px}.hero{padding:38px 0 42px}.hero p{font-size:16px;max-width:69%}.wave{right:-14%;width:49%}
+aside{top:0;z-index:2;background:white;margin-bottom:28px;border-bottom:1px solid var(--edge)}
+#menu{display:flex;padding:0 4px;min-height:52px;width:100%;font-size:16px;gap:13px}
+#menu span{margin-right:auto;color:var(--blue);font-size:14px}
+nav{display:none;padding-bottom:12px;max-height:65vh;overflow:auto;border:0}
+#menu[aria-expanded=true]+nav{display:grid}
+body{font-size:16px}.pad{padding:12px 17px 16px}.actions{gap:3px}.reset{padding:0 6px}.copy{padding:0 13px}
+}
+@media(max-width:590px){.brand{font-size:17px}#print{padding:0 3px;font-size:13px}.hero{padding:30px 0 34px}.hero p{max-width:none;font-size:15px;margin-top:14px}.wave{position:static;width:100%;height:76px;transform:none;display:block;margin-bottom:14px}h1{font-size:8.4vw}.six section h2,h3{font-size:18px}blockquote{font-size:18px}.pad{margin:18px -5px 12px}label{font-size:13px}.copy,.reset{font-size:13px}.reset{padding:0 4px}section+section,.six,.six+section{margin-top:33px;padding-top:28px}}
+@media print{
+@page{margin:16mm}
+body{font-size:11pt;line-height:1.6}.wrap{width:100%}.layout{display:block;padding:0}header{background:none}.banner{height:auto;padding-bottom:6px}.hero{padding:18px 0}.hero p{max-width:100%;font-size:11pt}h1{font-size:25pt}h2,.six>h2{font-size:16pt}h3,.six section h2{font-size:13pt}
+.wave,aside,button,.actions,textarea,footer,#status{display:none!important}.paper{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.pad{padding:6px 14px;border-left:2px solid #aab7df;box-shadow:none;border-radius:0;break-inside:avoid;margin:10px 0}
+section+section,.six,.six+section{margin-top:18px;padding-top:16px}
+h2,h3,blockquote{break-after:avoid}p{orphans:3;widows:3}section{break-inside:avoid}
+}</style></head><body id="top">
+<header><div class="wrap banner"><a href="#top" class="brand"><svg width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="#304dbc" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M16 2v9" transform="rotate(0 16 16)"/><path d="M16 2v9" transform="rotate(60 16 16)"/><path d="M16 2v9" transform="rotate(120 16 16)"/><path d="M16 2v9" transform="rotate(180 16 16)"/><path d="M16 2v9" transform="rotate(240 16 16)"/><path d="M16 2v9" transform="rotate(300 16 16)"/><circle cx="16" cy="16" r="2" fill="#f16c3d" stroke="none"/></svg>六步法</a><button id="print"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>打印 / 存为 PDF</button></div>
+<div class="wrap hero"><svg class="wave" viewBox="0 0 500 280" fill="none" aria-hidden="true"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".34" stop-color="white"/><stop offset=".87" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient><mask id="w"><rect width="500" height="280" fill="url(#fade)"/></mask></defs><g mask="url(#w)"><path d="M-10 28.00 C122 -65,142 322,270 139 S399 35,525 18" stroke="#2a4ec2" stroke-opacity="0.25" stroke-width="1.1"/><path d="M-10 33.37 C122 -59.264146341463416,142 317.8536585365854,270 139 S399 40.97560975609756,525 22.53658536585366" stroke="#2a4ec2" stroke-opacity="0.26170731707317074" stroke-width="1.1"/><path d="M-10 38.73 C122 -53.53829268292683,142 313.7073170731707,270 139 S399 46.951219512195124,525 27.073170731707318" stroke="#2a4ec2" stroke-opacity="0.2734146341463415" stroke-width="1.1"/><path d="M-10 44.10 C122 -47.802439024390246,142 309.5609756097561,270 139 S399 52.92682926829268,525 31.609756097560975" stroke="#2a4ec2" stroke-opacity="0.28512195121951217" stroke-width="1.1"/><path d="M-10 49.46 C122 -42.07658536585366,142 305.4146341463415,270 139 S399 58.90243902439025,525 36.146341463414636" stroke="#2a4ec2" stroke-opacity="0.2968292682926829" stroke-width="1.1"/><path d="M-10 54.83 C122 -36.340731707317076,142 301.2682926829268,270 139 S399 64.8780487804878,525 40.6829268292683" stroke="#2a4ec2" stroke-opacity="0.30853658536585366" stroke-width="1.1"/><path d="M-10 60.20 C122 -30.604878048780485,142 297.1219512195122,270 139 S399 70.85365853658536,525 45.21951219512195" stroke="#2a4ec2" stroke-opacity="0.3202439024390244" stroke-width="1.1"/><path d="M-10 65.56 C122 -24.8790243902439,142 292.9756097560976,270 139 S399 76.82926829268294,525 49.75609756097561" stroke="#2a4ec2" stroke-opacity="0.33195121951219514" stroke-width="1.1"/><path d="M-10 70.93 C122 -19.14317073170731,142 288.8292682926829,270 139 S399 82.8048780487805,525 54.29268292682927" stroke="#2a4ec2" stroke-opacity="0.3436585365853658" stroke-width="1.1"/><path d="M-10 76.29 C122 -13.417317073170725,142 284.6829268292683,270 139 S399 88.78048780487805,525 58.829268292682926" stroke="#2a4ec2" stroke-opacity="0.35536585365853657" stroke-width="1.1"/><path d="M-10 81.66 C122 -7.68146341463415,142 280.5365853658537,270 139 S399 94.7560975609756,525 63.36585365853659" stroke="#2a4ec2" stroke-opacity="0.3670731707317073" stroke-width="1.1"/><path d="M-10 87.02 C122 -1.955609756097565,142 276.390243902439,270 139 S399 100.73170731707317,525 67.90243902439025" stroke="#2a4ec2" stroke-opacity="0.37878048780487805" stroke-width="1.1"/><path d="M-10 92.39 C122 3.7802439024390244,142 272.2439024390244,270 139 S399 106.70731707317073,525 72.4390243902439" stroke="#2a4ec2" stroke-opacity="0.3904878048780488" stroke-width="1.1"/><path d="M-10 97.76 C122 9.516097560975615,142 268.0975609756098,270 139 S399 112.6829268292683,525 76.97560975609755" stroke="#2a4ec2" stroke-opacity="0.40219512195121954" stroke-width="1.1"/><path d="M-10 103.12 C122 15.241951219512199,142 263.9512195121951,270 139 S399 118.65853658536587,525 81.51219512195122" stroke="#2a4ec2" stroke-opacity="0.4139024390243903" stroke-width="1.1"/><path d="M-10 108.49 C122 20.977804878048776,142 259.8048780487805,270 139 S399 124.6341463414634,525 86.04878048780488" stroke="#2a4ec2" stroke-opacity="0.42560975609756097" stroke-width="1.1"/><path d="M-10 113.85 C122 26.70365853658536,142 255.65853658536585,270 139 S399 130.609756097561,525 90.58536585365854" stroke="#2a4ec2" stroke-opacity="0.4373170731707317" stroke-width="1.1"/><path d="M-10 119.22 C122 32.43951219512195,142 251.5121951219512,270 139 S399 136.58536585365852,525 95.1219512195122" stroke="#2a4ec2" stroke-opacity="0.4490243902439024" stroke-width="1.1"/><path d="M-10 124.59 C122 38.17536585365854,142 247.3658536585366,270 139 S399 142.5609756097561,525 99.65853658536585" stroke="#2a4ec2" stroke-opacity="0.46073170731707314" stroke-width="1.1"/><path d="M-10 129.95 C122 43.90121951219511,142 243.21951219512195,270 139 S399 148.53658536585368,525 104.19512195121952" stroke="#2a4ec2" stroke-opacity="0.4724390243902439" stroke-width="1.1"/><path d="M-10 135.32 C122 49.637073170731696,142 239.0731707317073,270 139 S399 154.5121951219512,525 108.73170731707317" stroke="#f16c3d" stroke-opacity="1" stroke-width="3"/><path d="M-10 140.68 C122 55.362926829268304,142 234.9268292682927,270 139 S399 160.4878048780488,525 113.26829268292683" stroke="#2a4ec2" stroke-opacity="0.49585365853658536" stroke-width="1.1"/><path d="M-10 146.05 C122 61.09878048780489,142 230.78048780487805,270 139 S399 166.46341463414635,525 117.8048780487805" stroke="#2a4ec2" stroke-opacity="0.5075609756097561" stroke-width="1.1"/><path d="M-10 151.41 C122 66.82463414634147,142 226.6341463414634,270 139 S399 172.43902439024393,525 122.34146341463416" stroke="#2a4ec2" stroke-opacity="0.5192682926829268" stroke-width="1.1"/><path d="M-10 156.78 C122 72.56048780487805,142 222.4878048780488,270 139 S399 178.41463414634146,525 126.8780487804878" stroke="#2a4ec2" stroke-opacity="0.5309756097560976" stroke-width="1.1"/><path d="M-10 162.15 C122 78.29634146341463,142 218.34146341463415,270 139 S399 184.390243902439,525 131.41463414634146" stroke="#2a4ec2" stroke-opacity="0.5426829268292683" stroke-width="1.1"/><path d="M-10 167.51 C122 84.02219512195121,142 214.1951219512195,270 139 S399 190.3658536585366,525 135.9512195121951" stroke="#2a4ec2" stroke-opacity="0.5543902439024391" stroke-width="1.1"/><path d="M-10 172.88 C122 89.7580487804878,142 210.0487804878049,270 139 S399 196.34146341463415,525 140.4878048780488" stroke="#2a4ec2" stroke-opacity="0.5660975609756098" stroke-width="1.1"/><path d="M-10 178.24 C122 95.4839024390244,142 205.90243902439022,270 139 S399 202.31707317073173,525 145.02439024390245" stroke="#2a4ec2" stroke-opacity="0.5778048780487806" stroke-width="1.1"/><path d="M-10 183.61 C122 101.21975609756099,142 201.7560975609756,270 139 S399 208.29268292682926,525 149.5609756097561" stroke="#2a4ec2" stroke-opacity="0.5895121951219512" stroke-width="1.1"/><path d="M-10 188.98 C122 106.95560975609754,142 197.609756097561,270 139 S399 214.2682926829268,525 154.09756097560975" stroke="#2a4ec2" stroke-opacity="0.6012195121951219" stroke-width="1.1"/><path d="M-10 194.34 C122 112.68146341463415,142 193.46341463414635,270 139 S399 220.2439024390244,525 158.6341463414634" stroke="#2a4ec2" stroke-opacity="0.6129268292682927" stroke-width="1.1"/><path d="M-10 199.71 C122 118.41731707317074,142 189.3170731707317,270 139 S399 226.21951219512195,525 163.1707317073171" stroke="#2a4ec2" stroke-opacity="0.6246341463414634" stroke-width="1.1"/><path d="M-10 205.07 C122 124.14317073170731,142 185.17073170731706,270 139 S399 232.19512195121953,525 167.70731707317074" stroke="#2a4ec2" stroke-opacity="0.6363414634146342" stroke-width="1.1"/><path d="M-10 210.44 C122 129.8790243902439,142 181.02439024390245,270 139 S399 238.17073170731706,525 172.2439024390244" stroke="#2a4ec2" stroke-opacity="0.6480487804878048" stroke-width="1.1"/><path d="M-10 215.80 C122 135.6048780487805,142 176.8780487804878,270 139 S399 244.14634146341464,525 176.78048780487805" stroke="#2a4ec2" stroke-opacity="0.6597560975609755" stroke-width="1.1"/><path d="M-10 221.17 C122 141.34073170731705,142 172.73170731707316,270 139 S399 250.1219512195122,525 181.3170731707317" stroke="#2a4ec2" stroke-opacity="0.6714634146341463" stroke-width="1.1"/><path d="M-10 226.54 C122 147.07658536585365,142 168.58536585365854,270 139 S399 256.0975609756098,525 185.85365853658536" stroke="#2a4ec2" stroke-opacity="0.683170731707317" stroke-width="1.1"/><path d="M-10 231.90 C122 152.80243902439025,142 164.4390243902439,270 139 S399 262.07317073170736,525 190.39024390243904" stroke="#2a4ec2" stroke-opacity="0.6948780487804878" stroke-width="1.1"/><path d="M-10 237.27 C122 158.53829268292685,142 160.2926829268293,270 139 S399 268.04878048780483,525 194.92682926829266" stroke="#2a4ec2" stroke-opacity="0.7065853658536585" stroke-width="1.1"/><path d="M-10 242.63 C122 164.2641463414634,142 156.14634146341464,270 139 S399 274.0243902439024,525 199.46341463414635" stroke="#2a4ec2" stroke-opacity="0.7182926829268292" stroke-width="1.1"/><path d="M-10 248.00 C122 170,142 152,270 139 S399 280,525 204" stroke="#2a4ec2" stroke-opacity="0.73" stroke-width="1.1"/></g><circle cx="270" cy="139" r="9" fill="#fa713f" stroke="#f4f7ff" stroke-width="3"/></svg><h1>我与 AI 协作的方法论</h1><p>我负责提供真实体验、选择目标、判断结果。AI 帮我拓宽认知、挑战假设、执行和比较。探索时让它围绕同一个问题跨领域找参照，动手时只让少数标准决定取舍。</p></div></header>
+<div class="wrap layout"><aside><button id="menu" aria-expanded="false" aria-controls="list">目录 <span>快速开始</span>⌄</button><nav id="list" aria-label="章节目录"><a href="#start" >快速开始</a><a href="#write" >通用写作</a><a href="#example" >写作示范</a><a href="#six" >六步法</a><a href="#step1" class="sub"><b>01</b>探索</a><a href="#step2" class="sub"><b>02</b>聚焦</a><a href="#step3" class="sub"><b>03</b>做第一版</a><a href="#step4" class="sub"><b>04</b>降成本</a><a href="#step5" class="sub"><b>05</b>快迭代</a><a href="#step6" class="sub"><b>06</b>自动化</a><a href="#case" >编导案例</a></nav></aside>
+<main><section id="start"><h2>只想立刻开始，就复制这一段</h2><p>把【】换成自己的话。可以直接贴一段语音转写，顺序乱、有重复都没关系。已经在同一段聊天里说过的材料，写“用我刚才说的”就行。</p><div class="pad"><div class="actions"><label for="text1"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text1" aria-label="提示词 1" rows="8" spellcheck="false">我想给【谁】做一份【具体成品】，希望对方【看完或用完后有什么变化】。
+用这些材料【想法、原话、例子或已有版本】。
+需要找参照时，也去其他领域看谁解决过类似问题，借鉴其中适用的思路。
+用一句话说清主线，最多保留三个判断好坏的标准。
+然后直接做出【第一版的范围】，先不做【这次不需要的内容】。
+不要只给我提纲或建议。缺少的事实标出来，别替我编。</textarea><div class="paper">我想给【谁】做一份【具体成品】，希望对方【看完或用完后有什么变化】。
+用这些材料【想法、原话、例子或已有版本】。
+需要找参照时，也去其他领域看谁解决过类似问题，借鉴其中适用的思路。
+用一句话说清主线，最多保留三个判断好坏的标准。
+然后直接做出【第一版的范围】，先不做【这次不需要的内容】。
+不要只给我提纲或建议。缺少的事实标出来，别替我编。</div></div></section><section id="write"><h2>通用写作提示词 · 把口述整理成文章</h2><div class="pad"><div class="actions"><label for="text2"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text2" aria-label="提示词 2" rows="19" spellcheck="false">接下来，我会用口语表达我的想法。
+内容可能比较混乱、重复，逻辑也不够清晰。
+
+请先理解我真正想表达的东西。
+
+1. 提炼出一条贯穿全文的主线。
+2. 最多保留三个支撑主线的核心观点。
+3. 保留我的个人思考、真实经历和表达习惯。
+
+删除重复、空洞和偏离主线的内容。
+不要擅自拔高我的观点，不要添加虚构经历。
+
+最终写成一篇【文章类型】，
+面向【目标读者】，
+希望读者看完之后【产生的变化】。
+
+直接给我第一版正文。</textarea><div class="paper">接下来，我会用口语表达我的想法。
+内容可能比较混乱、重复，逻辑也不够清晰。
+
+请先理解我真正想表达的东西。
+
+1. 提炼出一条贯穿全文的主线。
+2. 最多保留三个支撑主线的核心观点。
+3. 保留我的个人思考、真实经历和表达习惯。
+
+删除重复、空洞和偏离主线的内容。
+不要擅自拔高我的观点，不要添加虚构经历。
+
+最终写成一篇【文章类型】，
+面向【目标读者】，
+希望读者看完之后【产生的变化】。
+
+直接给我第一版正文。</div></div></section><section id="example"><h2>写作示范 · 从一段口述到一版能读的文字</h2><h3>我会这样发</h3><div class="pad"><div class="actions"><label for="text3"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text3" aria-label="提示词 3" rows="6" spellcheck="false">把我刚才讲的编导经历写成一段给 AI 使用者看的短文，150 字以内。
+我想让他下次用 AI 时，先想清楚什么决定作品好坏。
+保留我说的「我才是最好的，我是最牛的，优先考虑我」。
+用第一人称，像我跟朋友聊天。直接写正文，不讲完整的六步法。</textarea><div class="paper">把我刚才讲的编导经历写成一段给 AI 使用者看的短文，150 字以内。
+我想让他下次用 AI 时，先想清楚什么决定作品好坏。
+保留我说的「我才是最好的，我是最牛的，优先考虑我」。
+用第一人称，像我跟朋友聊天。直接写正文，不讲完整的六步法。</div></div><h3>一版示例</h3><p>昨天我做了个编导智能体。它研究了优秀编导，也看了心理学论文。第一版出来，我一看，怎么每条建议都在喊「我才是最好的，我是最牛的，优先考虑我」？整条片子连个主线都没有。后来我只让它想三件事。观众为什么要看？为什么继续看？看完有什么改变？这次它给出的东西，我一看就觉得对了。</p><h3>不满意时，接着说一句</h3><div class="pad"><div class="actions"><label for="text4"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text4" aria-label="提示词 4" rows="3" spellcheck="false">前三句保留。结尾的「觉得对了」太笼统。把我说的整个工作流程都变了写进去。只给我改好的结尾。</textarea><div class="paper">前三句保留。结尾的「觉得对了」太笼统。把我说的整个工作流程都变了写进去。只给我改好的结尾。</div></div><p>改后的结尾示例</p><blockquote>我把这三个问题交回去，它这次写出来的东西一下就有了主线。让我意外的是，连我自己整套工作流程都跟着变了。</blockquote></section><div class="six" id="six"><h2>六步法 · 用到哪一步，就复制哪一段</h2><section id="step1"><h2>一、探索 · 别的领域怎么解决同一个问题</h2><blockquote>以问题为中心，以世界为参照，以亲身体验建立认知。</blockquote><div class="pad"><div class="actions"><label for="text5"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text5" aria-label="提示词 5" rows="20" spellcheck="false">我现在想做【具体的事情】。
+
+请先从第一性原理出发，理解我真正想解决的问题。
+
+打破行业和领域的限制，广泛探索世界上
+解决过相同或相似问题的优秀案例。
+
+如果没有直接可以参考的案例，
+就将问题拆解，分别从不同领域寻找参考。
+
+深入研究这些案例的思路、设计哲学和底层逻辑，
+分析它们为什么有效，哪些值得我们借鉴，
+哪些不适用于我们的实际情况。
+
+提供真实、可验证的参考资料，
+并优先推荐我可以亲自体验的案例。
+
+现阶段先建立认知，不急于制定最终方案。</textarea><div class="paper">我现在想做【具体的事情】。
+
+请先从第一性原理出发，理解我真正想解决的问题。
+
+打破行业和领域的限制，广泛探索世界上
+解决过相同或相似问题的优秀案例。
+
+如果没有直接可以参考的案例，
+就将问题拆解，分别从不同领域寻找参考。
+
+深入研究这些案例的思路、设计哲学和底层逻辑，
+分析它们为什么有效，哪些值得我们借鉴，
+哪些不适用于我们的实际情况。
+
+提供真实、可验证的参考资料，
+并优先推荐我可以亲自体验的案例。
+
+现阶段先建立认知，不急于制定最终方案。</div></div><p>如果我已经试过几个例子，可以再加一句「这是我的亲身体验【材料】。请对照具体细节，帮我找出体验差异是怎么产生的。」</p><p>比如，想让人隔了好几天还能接着写一篇文章，可以去体验游戏读档后怎样让玩家想起上次做到哪儿。借来试试的做法很小，重新打开草稿时，只显示上次写到的地方和当时没想清的一个问题。比较一下，哪种方式让我更快写出下一句。</p></section><section id="step2"><h2>二、聚焦 · 我有太多想法</h2><div class="pad"><div class="actions"><label for="text6"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text6" aria-label="提示词 6" rows="14" spellcheck="false">现在，我们已经拥有了大量认知。
+
+请运用第一性原理和少即是多的原则，
+对现有的想法进行质疑和极致的删减。
+
+如果只允许保留三个决定最终成败的问题，
+它们应该是什么？
+
+如果一个就足够，不必凑齐三个。
+
+围绕剩下的问题进行更少但更深的思考，
+明确我们的目标、判断标准和执行边界。</textarea><div class="paper">现在，我们已经拥有了大量认知。
+
+请运用第一性原理和少即是多的原则，
+对现有的想法进行质疑和极致的删减。
+
+如果只允许保留三个决定最终成败的问题，
+它们应该是什么？
+
+如果一个就足够，不必凑齐三个。
+
+围绕剩下的问题进行更少但更深的思考，
+明确我们的目标、判断标准和执行边界。</div></div></section><section id="step3"><h2>三、做第一版 · 我知道要什么了</h2><div class="pad"><div class="actions"><label for="text7"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text7" aria-label="提示词 7" rows="13" spellcheck="false">现在，围绕我们刚刚确定的核心问题开始执行。
+
+我要的最终成果是【具体成品】。
+使用场景是【场景】。
+必须保留的是【要求】。
+
+以最短路径做出第一版，
+暂时放弃所有不影响核心效果的功能和优化。
+
+直接交付可以体验的成果，
+不要停留在分析、建议和方案上。</textarea><div class="paper">现在，围绕我们刚刚确定的核心问题开始执行。
+
+我要的最终成果是【具体成品】。
+使用场景是【场景】。
+必须保留的是【要求】。
+
+以最短路径做出第一版，
+暂时放弃所有不影响核心效果的功能和优化。
+
+直接交付可以体验的成果，
+不要停留在分析、建议和方案上。</div></div></section><section id="step4"><h2>四、降成本 · 效果不错，但太费劲</h2><div class="pad"><div class="actions"><label for="text8"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text8" aria-label="提示词 8" rows="5" spellcheck="false">用【满意的版本】作基准，我最费劲的是【耗时、花费或反复返工的地方】。
+试着删掉一个多余环节，用同一份材料做一版更省事的结果。
+对照原来的标准，告诉我省了什么、牺牲了什么。没实际测过的成本就标为未知。</textarea><div class="paper">用【满意的版本】作基准，我最费劲的是【耗时、花费或反复返工的地方】。
+试着删掉一个多余环节，用同一份材料做一版更省事的结果。
+对照原来的标准，告诉我省了什么、牺牲了什么。没实际测过的成本就标为未知。</div></div></section><section id="step5"><h2>五、快迭代 · 我不满意，但说不清怎么改</h2><div class="pad"><div class="actions"><label for="text9"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text9" aria-label="提示词 9" rows="5" spellcheck="false">这是上一版【贴内容】，实际反馈是【原话或现象】。
+保留【满意的部分】。找出最影响【目标】的一处，给我看原版和改版，只改这一处。
+再给一个不同的例子，让我判断这种改法换个场景还管不管用。</textarea><div class="paper">这是上一版【贴内容】，实际反馈是【原话或现象】。
+保留【满意的部分】。找出最影响【目标】的一处，给我看原版和改版，只改这一处。
+再给一个不同的例子，让我判断这种改法换个场景还管不管用。</div></div></section><section id="step6"><h2>六、自动化 · 这件事我已经做了很多遍</h2><div class="pad"><div class="actions"><label for="text10"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3"/></svg>编辑提示词</label><button class="reset" hidden>恢复原文</button><button class="copy"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>复制</span></button></div><textarea id="text10" aria-label="提示词 10" rows="5" spellcheck="false">根据【几次做得好的例子和一次失败的例子】，把稳定步骤整理成一条下次能直接复用的指令。
+把每次要换的内容放进【】。写清要交付什么、如何检查、什么情况交给我判断。
+用失败的例子试跑一次，看能不能发现问题。能用一条指令解决就先用指令。</textarea><div class="paper">根据【几次做得好的例子和一次失败的例子】，把稳定步骤整理成一条下次能直接复用的指令。
+把每次要换的内容放进【】。写清要交付什么、如何检查、什么情况交给我判断。
+用失败的例子试跑一次，看能不能发现问题。能用一条指令解决就先用指令。</div></div></section></div><section id="case"><h2>编导案例</h2><p>2026 年 12 月 26 日，第一版编导智能体做了大量研究，成品仍缺少主线。我把下面三个问题交回去之后，明显感到输出和工作流程有了改善。</p><ol><li>观众为什么要看？</li><li>观众为什么要继续看？</li><li>观众看完之后，发生了什么改变？</li></ol><p>比如一个转场很漂亮，却打断了观众对下一句话的期待，就删掉它。一个结尾只复述了视频内容，就回到第三问，重新决定想让观众带走什么。三问是这个案例的判断标准，换任务时要重新推导。</p></section><footer><span>我与 AI 协作的方法论</span><a href="#top">回到顶部 ↑</a></footer></main></div>
+<div id="status" role="status" aria-live="polite"></div><script>const all=s=>Array.from(document.querySelectorAll(s)),get=s=>document.querySelector(s);
+const menu=get('#menu'),links=all('nav a'),statusBox=get('#status');
+let timer;
+function notice(s){clearTimeout(timer);statusBox.textContent=s;timer=setTimeout(()=>statusBox.textContent='',2400)}
+function closeMenu(){menu.setAttribute('aria-expanded','false')}
+menu.onclick=()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){closeMenu();menu.focus()}});
+document.addEventListener('click',e=>{if(!e.target.closest('aside'))closeMenu()});
+links.forEach(link=>link.onclick=closeMenu);
+get('#print').onclick=()=>window.print();
+function updateNav(){
+ let current=links.filter(l=>get(l.hash).getBoundingClientRect().top<115).pop()||links[0];
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)current=links.at(-1);
+ if(current.hasAttribute('aria-current'))return;
+ links.forEach(l=>l.removeAttribute('aria-current'));
+ current.setAttribute('aria-current','location');
+ get('#menu span').textContent=current.lastChild.textContent;
+}
+addEventListener('scroll',updateNav,{passive:true});
+function fit(t){t.style.height='0';t.style.height=t.scrollHeight+2+'px'}
+all('.pad').forEach(box=>{
+ const t=box.querySelector('textarea'),reset=box.querySelector('.reset'),copy=box.querySelector('.copy'),paper=box.querySelector('.paper');
+ const original=t.defaultValue;
+ function refresh(){fit(t);reset.hidden=t.value===original;copy.disabled=!t.value.trim();paper.textContent=t.value}
+ t.oninput=refresh;
+ t.addEventListener('click',e=>{
+ if(!e.detail||t.selectionStart!==t.selectionEnd)return;
+ for(const m of t.value.matchAll(/【[^】\n]*】/g)){
+ if(t.selectionStart>=m.index&&t.selectionStart<=m.index+m[0].length){t.setSelectionRange(m.index,m.index+m[0].length);break}
+ }
+ });
+ reset.onclick=()=>{t.value=original;refresh();t.focus({preventScroll:true});notice('已恢复本段原文')};
+ copy.onclick=async()=>{
+ const v=t.value;
+ try{await navigator.clipboard.writeText(v)}
+ catch{t.focus({preventScroll:true});t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}if(!ok){notice('已选中本段，请使用系统复制功能');return}copy.focus({preventScroll:true})}
+ notice('已复制本段提示词');
+ };
+ refresh();
+});
+function resize(){all('textarea').forEach(fit);updateNav()}
+addEventListener('resize',resize);
+addEventListener('afterprint',resize);
+document.fonts.ready.then(resize);
+resize();</script></body></html>

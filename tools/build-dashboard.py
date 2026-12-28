@@ -4,7 +4,7 @@
 设计决策见 docs/adr/0001-dashboard-static-snapshot.md：
   静态快照 / 仅 Qi 仓库数据源 / 健康度=时间视角无红绿灯 / 生成物不入库。
 界面：KARLO 纸墨色系、仓库资产分布、快捷目录、可折叠清单，技能清单点一行原地展开使用详情
-      （情况多、子技能多时详情里再折一层），离线可用。
+      （情况多、子技能多时详情里再折一层），工作六步法一步一行、行上复制、点开看全文，离线可用。
 
 数据来源与解析规则（进货单是给人读的自由格式 markdown，格式大改时同步改这里）：
   1. skills/            目录即收录清单。面板不展示它，只拿目录名核对速查条目齐不齐
@@ -29,6 +29,10 @@
   10. docs/workflows.md 标题含「场景」的两列表：多个技能怎么串着用。每行至少串起两个技能，
                         会画进这些技能各自的使用详情；单个技能内部的顺序写在速查里它的「遇到」下。
                         流程里可以直接写子技能名，在别的技能的详情里它会带上所属的技能名
+  11. docs/work-six-steps.html  工作六步法：原样收录的一页方法论，文字一字不动（只由仓库所有者亲手改）。
+                        只取它的大标题、引言、段落、格言、提示词原文（textarea，换行和空行照留）和编号列表，
+                        按原页顺序排进板块；按钮、目录、页脚这些界面文字不要。少了步骤或提示词、出现本机路径，
+                        都报错、不出面板
 
 用法：python tools/build-dashboard.py   （在 Qi 仓库根或任意目录均可，自动定位）
 """
@@ -39,6 +43,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -544,6 +549,168 @@ def parse_scenes(text: str, groups: list[dict], source: str = FLOW_FILE) -> list
 
 # ---------- 界面 ----------
 
+# ---------- 工作六步法 ----------
+
+SIX_FILE = "docs/work-six-steps.html"
+COUNT_UNIT = {"plan": "项待办", "six-steps": "步"}  # 板块标题旁的数量单位，其余板块按「项」
+
+
+class PageError(ValueError):
+    """收录进来的页面读不出约定的结构。宁可不出面板，也不悄悄漏掉内容。"""
+
+
+class _PageParser(HTMLParser):
+    """把 work-six-steps.html 读成按原页顺序排好的内容块，只取文字、不改一个字：
+    大标题、引言、段落、格言、提示词原文（textarea，换行和空行照留）、编号列表。
+    按钮、侧边目录、打印用的副本、页脚这些界面文字不要。"""
+
+    SKIP_TAGS = {"aside", "nav", "footer", "script", "style", "svg", "button", "label"}
+    SKIP_CLASSES = {"banner", "actions", "paper"}
+    TEXT_TAGS = {"h1", "h2", "h3", "p", "blockquote", "li", "textarea"}
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+            "param", "source", "track", "wbr"}
+    ITEM_TAG = {"h3": "h3", "p": "p", "blockquote": "quote", "textarea": "prompt"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, set[str]]] = []
+        self.skip_from: int | None = None  # 栈里从这一层起是界面文字，不要
+        self.buf: list[str] | None = None  # 正在收的一段文字
+        self.buf_tag, self.buf_depth = "", 0  # 它的标签，和它的主人在栈里的层数
+        self.list: list[str] | None = None  # 正在收的编号列表
+        self.part_id = ""
+        self.step: dict | None = None  # 六步法里正在读的那一步
+        self.title = self.lead = ""
+        self.blocks: list[dict] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        attr = dict(attrs)
+        classes = set((attr.get("class") or "").split())
+        self.stack.append((tag, classes))
+        if self.skip_from is None and (tag in self.SKIP_TAGS or classes & self.SKIP_CLASSES):
+            self.skip_from = len(self.stack) - 1  # 记下这一层在栈里的位置
+        if self.skip_from is not None:
+            return
+        in_six = any("six" in c for _, c in self.stack[:-1])
+        if tag == "div" and "six" in classes:
+            self.blocks.append({"kind": "steps", "head": "", "steps": []})
+        elif tag == "section" and in_six:
+            self.step = {"id": attr.get("id") or "", "head": "", "quote": "", "prompt": "", "notes": []}
+        elif tag == "section":
+            self.part_id = attr.get("id") or ""
+        elif tag == "ol":
+            self.list = []
+        if self.buf is None and tag in self.TEXT_TAGS:
+            self.buf, self.buf_tag, self.buf_depth = [], tag, len(self.stack)
+
+    def handle_startendtag(self, tag, attrs):
+        pass  # <path … /> 这类自闭合标签不进栈
+
+    def handle_endtag(self, tag):
+        idx = next((i for i in range(len(self.stack) - 1, -1, -1) if self.stack[i][0] == tag), None)
+        if idx is None:
+            return
+        del self.stack[idx:]
+        if self.skip_from is not None:
+            inside = idx >= self.skip_from  # 关掉的是不要的那一层，或者它里面的东西
+            if idx <= self.skip_from:
+                self.skip_from = None  # 它自己或者它的外层关上了
+            if inside:
+                return
+        if self.buf is not None and idx < self.buf_depth:
+            self._flush()  # 它的主人自己关上了，或者被外层带着关上了（漏写收尾标签也不丢字）
+        if tag == "ol" and self.list is not None:
+            self._item("ol", self.list)
+            self.list = None
+        if tag == "section" and self.step is not None:
+            self.blocks[-1]["steps"].append(self.step)
+            self.step = None
+
+    def handle_data(self, data):
+        if self.buf is not None and self.skip_from is None:
+            self.buf.append(data)
+
+    def _item(self, kind: str, value) -> None:
+        if self.blocks and self.blocks[-1]["kind"] == "part":
+            self.blocks[-1]["items"].append((kind, value))
+
+    def _flush(self):
+        raw, tag, self.buf = "".join(self.buf), self.buf_tag, None
+        text = raw if tag == "textarea" else re.sub(r"\s+", " ", raw).strip()
+        if not text:
+            return
+        if "header" in (t for t, _ in self.stack):  # 页头：大标题和它下面那段引言
+            if tag == "h1":
+                self.title = text
+            elif tag == "p" and not self.lead:
+                self.lead = text
+        elif self.step is not None:
+            if tag == "h2":
+                self.step["head"] = text
+            elif tag == "blockquote":
+                self.step["quote"] = text
+            elif tag == "textarea":
+                self.step["prompt"] = text
+            elif tag == "p":
+                self.step["notes"].append(text)
+        elif any("six" in c for _, c in self.stack):
+            if tag == "h2":  # 「六步法 · 用到哪一步，就复制哪一段」
+                self.blocks[-1]["head"] = text
+        elif tag == "li":
+            if self.list is not None:
+                self.list.append(text)
+        elif tag == "h2":
+            self.blocks.append({"kind": "part", "id": self.part_id, "head": text, "items": []})
+        else:
+            self._item(self.ITEM_TAG.get(tag, ""), text)
+
+
+def parse_six_page(raw: str, where: str = SIX_FILE) -> dict:
+    """读出来的结构不对就报错：少了步骤、少了提示词、出现本机路径，都不出面板。"""
+    if not raw.strip():
+        raise PageError(f"{where} 是空的")
+    page = _PageParser()
+    page.feed(raw)
+    page.close()
+    if not page.title or not page.lead:
+        raise PageError(f"{where} 里没找到大标题或它下面的引言")
+    steps = [b for b in page.blocks if b["kind"] == "steps"]
+    if len(steps) != 1 or not steps[0]["head"] or not steps[0]["steps"]:
+        raise PageError(f"{where} 里没找到六步法（class=\"six\" 下面的步骤）")
+    for n, s in enumerate(steps[0]["steps"], 1):
+        if not s["head"] or not s["prompt"]:
+            raise PageError(f"{where} 的第 {n} 步缺标题或缺提示词")
+    texts, prompts = [page.title, page.lead], []
+    for b in page.blocks:
+        texts.append(b["head"])
+        if b["kind"] == "steps":
+            for s in b["steps"]:
+                texts += [s["head"], s["quote"], s["prompt"], *s["notes"]]
+                prompts.append(s["prompt"])
+        else:
+            if not b["head"]:
+                raise PageError(f"{where} 里有一段内容排在所有标题前面")
+            for kind, value in b["items"]:
+                texts += value if kind == "ol" else [value]
+                if kind == "prompt":
+                    prompts.append(value)
+    if len(prompts) != raw.count("<textarea"):
+        raise PageError(f"{where} 里有 {raw.count('<textarea')} 段提示词，只认出 {len(prompts)} 段")
+    hit = next((t for t in texts if LOCAL_PATH.search(t)), None)
+    if hit:
+        raise PageError(f"{where} 里出现了本机路径：{hit}")
+    return {"title": page.title, "lead": page.lead, "blocks": page.blocks}
+
+
+def collect_six_steps() -> tuple[dict | None, datetime | None]:
+    raw = read_text(REPO / SIX_FILE)
+    if not raw.strip():
+        return None, None
+    return parse_six_page(raw), git_last_commit(SIX_FILE)
+
+
 CSS = """
 :root {
   color-scheme: light dark;
@@ -551,7 +718,7 @@ CSS = """
   --line: #d8dbce; --hover: #f0f2e8; --accent: #8d442f; --focus: #a15038;
   --forest: #152e26; --hero-ink: #fbf4e5; --hero-muted: #c1ccbc;
   --sel: rgba(21, 46, 38, .12); --hero-accent: #f3a98c;  /* 深绿底上的朱砂：原色太暗，看不清 */
-  --skills: #b7cc99; --plugins: #e3ad8b; --prompts: #ebcd80; --mcp: #a9c9cd;
+  --skills: #b7cc99; --plugins: #e3ad8b; --prompts: #ebcd80; --six-steps: #c0b0d4; --mcp: #a9c9cd;
   --serif: Georgia, "Noto Serif SC", "Songti SC", SimSun, serif;
   --sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
@@ -606,12 +773,13 @@ time, .sec-count, .sec-meta, .skill-n, .skill-group h4 span, td.when,
 .stamp-wrap .snap-rel { margin: 0; color: var(--hero-muted); font-size: 12px; line-height: 1.5; text-align: right }
 .stamp-wrap .snap-rel.warn { color: var(--hero-accent) }
 .stamp-wrap:has(.warn) .stamp { opacity: .5 }
-/* 四类资产的颜色：目录、章节行、资产条共用 */
+/* 五类资产的颜色：目录、章节行、资产条共用 */
 [data-category="skills"] { --category: var(--skills) }
 [data-category="plugins"] { --category: var(--plugins) }
 [data-category="prompts"] { --category: var(--prompts) }
+[data-category="six-steps"] { --category: var(--six-steps) }
 [data-category="mcp"] { --category: var(--mcp) }
-/* 资产条：四段按真实数量分宽，每一段都能点，点了跳到这一类资产的第一个章节 */
+/* 资产条：各段按真实数量分宽，每一段都能点，点了跳到这一类资产的第一个章节 */
 .band { display: flex; gap: 4px; margin-top: clamp(24px, 3vw, 36px) }
 .seg { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
   align-items: flex-start; gap: 4px; padding: 14px 14px 12px; background: var(--category); color: var(--forest);
@@ -764,10 +932,12 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6p
 .skill-facts dd { margin: 0; font-size: 14px; line-height: 1.8 }
 /* 「怎么说」是详情里最该被直接拿去用的一句：单独给一个舞台，字放大，左侧一道朱砂 */
 .skill-facts dt.say { grid-column: 1 / -1; margin-top: 12px; line-height: 1.5 }
-.skill-facts dd.say { grid-column: 1 / -1; padding: 2px 0 3px 15px; border-left: 3px solid var(--accent);
+.skill-facts dd.say { grid-column: 1 / -1 }
+/* 工作六步法里的格言沿用同一个舞台 */
+.skill-facts dd.say, .six-quote { padding: 2px 0 3px 15px; border-left: 3px solid var(--accent);
   font-size: 17px; font-weight: 600; line-height: 1.7 }
-.skill-facts dd.say::before { content: "「"; color: var(--muted); margin-left: -.42em }
-.skill-facts dd.say::after { content: "」"; color: var(--muted) }
+.skill-facts dd.say::before, .six-quote::before { content: "「"; color: var(--muted); margin-left: -.42em }
+.skill-facts dd.say::after, .six-quote::after { content: "」"; color: var(--muted) }
 .skill-block { margin-top: 12px }
 .skill-block > .label { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 650 }
 /* 详情内部再折一层：情况、子技能太多时收起，摘要行写明数量。
@@ -808,6 +978,32 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
 .skill-src { margin: 12px 0 0; font-size: 12px }
 .flash { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px }
 
+/* 工作六步法：原样收录的一页，文字一字不动，只换成面板的排版。
+   提示词装在框里、一键复制；六步一步一行，行上就能复制，点开看格言、提示词全文和说明 */
+.six-lead-title { margin: 0; font: 700 20px/1.35 var(--serif); letter-spacing: 0 }
+.six-lead { margin: 6px 0 0; font-size: 16px; line-height: 1.7 }
+.six-h { margin: 24px 0 8px; font-size: 16px; font-weight: 700; line-height: 1.45; scroll-margin-top: var(--jump-offset) }
+.six-h5 { margin: 14px 0 2px; font-size: 14px; font-weight: 650; line-height: 1.5 }
+.six-p { margin: 6px 0; line-height: 1.75 }
+.six-ol { margin: 6px 0; padding-left: 1.5em; line-height: 1.8 }
+.six-quote { margin: 12px 0 6px }
+.six-prompt { margin: 10px 0 12px; padding: 10px 14px 12px; background: var(--paper); border-radius: 9px }
+.six-prompt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px }
+.six-prompt-label { color: var(--muted); font-size: 12px; font-weight: 650 }
+.six-prompt-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.75 var(--mono) }
+.six-list { border-top: 1px solid var(--line) }
+.six-step { border-bottom: 1px solid var(--line); scroll-margin-top: var(--jump-offset) }
+.six-row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 10px; cursor: pointer; list-style: none }
+.six-row::-webkit-details-marker { display: none }
+.six-row:hover, .six-step[open] > .six-row { background: var(--hover) }
+.six-row:active { background: var(--line) }
+.six-row-title { flex: 1 1 12em; min-width: 0; font-size: 14px; font-weight: 650; line-height: 1.55 }
+.six-row .chev { flex: none; width: 20px; height: 20px; border: 0 }
+.six-step[open] > .six-row .chev::before { transform: translateY(2px) rotate(225deg) }
+.six-detail { margin: 0 10px 12px; padding: 12px 16px 6px; border-radius: 9px; background: var(--paper) }
+/* 详情里不再套盒子：提示词原文直接排在格言下面，只用一行小字标明 */
+.six-prompt-plain { margin: 10px 0 4px; padding: 0; background: transparent }
+
 @media (max-width: 920px) {
   .shell { width: calc(100% - 48px) }
   .workspace { grid-template-columns: 140px minmax(0, 1fr); gap: 22px }
@@ -821,7 +1017,6 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
   .toc { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px }
   .toc a { justify-content: center; min-height: 44px; padding: 4px; text-align: center;
     line-height: 1.35; background: var(--surface) }
-  .toc a:last-child { grid-column: span 2 }  /* 7 项目前排 4+3，让最后一行铺满 */
   .toc .maintenance { margin-top: 0 }
 }
 @media (max-width: 580px) {
@@ -882,18 +1077,20 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
   .skill-detail { margin: 0 6px 10px; padding: 12px }
   .skill-facts { grid-template-columns: minmax(0, 1fr); gap: 0 }
   .skill-facts dt { line-height: 1.6 }
+  .six-row { min-height: 44px }
+  .six-detail { margin: 0 6px 10px; padding: 12px }
   .cases li { grid-template-columns: minmax(0, 1fr); gap: 0 }
 }
 /* 窄屏或触屏没有悬停提示，裸箭头容易被当成纯文本：给行内箭头加和章节头一致的细边框盒子 */
 @media (max-width: 580px), (hover: none) {
-  .skill-row .chev, .sub-fold > summary .chev, .core-preview summary .chev {
+  .skill-row .chev, .sub-fold > summary .chev, .core-preview summary .chev, .six-row .chev {
     width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 7px }
 }
 /* 状态过渡只为表达状态变化，不加装饰动效 */
 @media (prefers-reduced-motion: no-preference) {
   .seg { transition: box-shadow .15s ease, filter .15s ease }
   .seg::after { transition: transform .15s ease }
-  .control, .copy, .toc a, .sec-head, .skill-row, .core-preview summary, .sub-fold > summary {
+  .control, .copy, .toc a, .sec-head, .skill-row, .core-preview summary, .sub-fold > summary, .six-row {
     transition: background-color .15s ease, border-color .15s ease, color .15s ease }
 }
 """
@@ -940,7 +1137,7 @@ JS = """
     const target = document.getElementById(location.hash.slice(1));
     const section = target && target.closest('.inventory section');
     if (!section) return;
-    const item = target.closest('details.skill-item');  // 深链接指向某个技能或它的子技能时，顺带展开
+    const item = target.closest('details.skill-item, details.six-step');  // 深链接指向技能、它的子技能或六步法的某一步时，顺带展开
     if (item) item.open = true;
     setOpen(section, true);
     save();
@@ -949,7 +1146,7 @@ JS = """
     // 键盘跳转后焦点跟着走，读屏知道「已经到了」。章节容器自己收焦点；
     // <details> 本身收不到焦点，指向技能或它的子技能时，聚焦技能行那一行
     const landing = target.matches('.inventory section') ? target
-      : target.closest('details.skill-item')?.querySelector('summary');
+      : target.closest('details.skill-item, details.six-step')?.querySelector('summary');
     if (landing) landing.focus({ preventScroll: true });
     markCurrent(section.id);
   }
@@ -1104,7 +1301,9 @@ COPYJS = """
   }
   for (const button of document.querySelectorAll('.copy')) {
     button.hidden = false;
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', async event => {
+      // 六步法的行上，复制按钮排在 summary 里：不拦下默认动作，点一下复制会顺带把这一步折上或展开
+      event.preventDefault();
       if (activeCopies.has(button)) return;
       activeCopies.add(button);
       clearTimeout(resetTimers.get(button));
@@ -1229,6 +1428,58 @@ def hero_html(snapshot_time: datetime, repo_last: datetime | None, totals: dict[
     )
 
 
+def prompt_box(text: str, label: str = "") -> str:
+    """一段提示词：框里是原文，一字不动；给了 label 就带一键复制。"""
+    copy = copy_button(label, text) if label else ""
+    return ('<div class="six-prompt"><div class="six-prompt-bar"><span class="six-prompt-label">提示词</span>'
+            f'{copy}</div><pre class="six-prompt-text">{escape(text)}</pre></div>')
+
+
+def six_steps_html(page: dict) -> str:
+    """工作六步法板块：原页的文字按原顺序排，只换排版。
+
+    大标题和引言打头；「快速开始」「通用写作」「写作示范」里单独成段的提示词装进框里；
+    六步法一步一行，行上就能复制，点开看格言、提示词全文和说明；最后是编导案例。
+    """
+    out = [
+        '<div class="core-tools"><p>原样收录，正文一字不动。母本 '
+        f'<a href="{SIX_FILE}" target="_blank" rel="noopener"><code>{SIX_FILE}</code></a></p></div>',
+        f'<p class="six-lead-title">{escape(page["title"])}</p>',
+        f'<p class="six-lead">{escape(page["lead"])}</p>',
+    ]
+    for b in page["blocks"]:
+        if b["kind"] == "steps":
+            out.append(f'<h4 class="six-h" id="six-list">{escape(b["head"])}</h4><div class="six-list">')
+            for n, s in enumerate(b["steps"], 1):
+                detail = f'<blockquote class="six-quote">{escape(s["quote"])}</blockquote>' if s["quote"] else ""
+                detail += ('<div class="six-prompt six-prompt-plain"><span class="six-prompt-label">提示词</span>'
+                           f'<pre class="six-prompt-text">{escape(s["prompt"])}</pre></div>')
+                detail += "".join(f'<p class="six-p">{escape(p)}</p>' for p in s["notes"])
+                out.append(
+                    f'<details class="six-step" id="six-step{n}" name="six-step"><summary class="six-row">'
+                    f'<span class="six-row-title">{escape(s["head"])}</span>'
+                    f'{copy_button("复制提示词 " + s["head"], s["prompt"])}'
+                    '<span class="chev" aria-hidden="true"></span></summary>'
+                    f'<div class="six-detail">{detail}</div></details>')
+            out.append("</div>")
+            continue
+        out.append(f'<h4 class="six-h" id="six-{escape(b["id"])}">{escape(b["head"])}</h4>')
+        last = b["head"]
+        for kind, value in b["items"]:
+            if kind == "h3":
+                last = value
+                out.append(f'<h5 class="six-h5">{escape(value)}</h5>')
+            elif kind == "prompt":
+                out.append(prompt_box(value, "复制提示词 " + last))
+            elif kind == "ol":
+                out.append('<ol class="six-ol">' + "".join(f"<li>{escape(v)}</li>" for v in value) + "</ol>")
+            elif kind == "quote":
+                out.append(f'<blockquote class="six-quote">{escape(value)}</blockquote>')
+            else:
+                out.append(f'<p class="six-p">{escape(value)}</p>')
+    return "".join(out)
+
+
 def skills_html(note: list[str], groups: list[dict], scenes: list[dict]) -> str:
     """技能板块正文：按用途分组的清单，点一行原地展开使用详情。"""
     entries = {e["name"] for g in groups for e in g["entries"]}
@@ -1349,6 +1600,7 @@ def render() -> str:
     mcp, t_mcp = collect_mcp()
     plan, t_plan = collect_plan()
     guide_note, guide_groups, t_guide = collect_skill_guide()
+    six_page, t_six = collect_six_steps()
     repo_last = git_last_commit()
 
     if guide_groups:
@@ -1382,6 +1634,12 @@ def render() -> str:
         f'查看完整内容</summary><pre class="core-text">{escape(core_text)}</pre></details>'
         if core_text else '<p class="empty">未找到或无法读取 global/AGENTS.md，请检查母版文件。</p>'
     )
+    if six_page:
+        six_body = six_steps_html(six_page)
+        six_count = sum(len(b["steps"]) for b in six_page["blocks"] if b["kind"] == "steps")
+    else:
+        six_body = f'<p class="empty">未找到 <code>{SIX_FILE}</code>，补上后重新生成面板即可查看。</p>'
+        six_count = 0
     mcp_rows = []
     for i in mcp:
         cmd, _, flagstr = i["meta"].partition(" · ")
@@ -1413,7 +1671,7 @@ def render() -> str:
             f'<section id="{sid}" data-category="{category}" tabindex="-1">'
             f'<h3 class="sec-h"><button type="button" class="sec-head" aria-expanded="true" aria-controls="fold-{sid}" disabled>'
             f'<span class="category-mark" aria-hidden="true"></span><span class="sec-title">{title}</span>'
-            f'<span class="sec-count">{count} 项{"待办" if sid == "plan" else ""}</span>'
+            f'<span class="sec-count">{count} {COUNT_UNIT.get(sid, "项")}</span>'
             f'<span class="sec-meta" title="{fmt_date(when_dt)}">{change}{day}</span>'
             f'<span class="chev" aria-hidden="true"></span></button></h3>'
             f'<div class="fold" id="fold-{sid}">{body}</div></section>'
@@ -1425,10 +1683,11 @@ def render() -> str:
         ("tp-plugins", "plugins", "第三方插件", len(tpp), t_tpp, tpp_body),
         ("prompts", "prompts", "常用提示词", len(prompts), t_prompts, prompts_body),
         ("core-prompt", "prompts", "核心提示词", int(bool(core_text)), t_core, core_body),
+        ("six-steps", "six-steps", "工作六步法", six_count, t_six, six_body),
         ("mcp", "mcp", "MCP 服务器模板", len(mcp), t_mcp, mcp_body),
         ("plan", "plan", "当前规划", len(plan_open), t_plan, plan_body),
     ]
-    categories = {"skills": "技能", "plugins": "插件", "prompts": "提示词", "mcp": "MCP 模板"}
+    categories = {"skills": "技能", "plugins": "插件", "prompts": "提示词", "six-steps": "工作六步法", "mcp": "MCP 模板"}
     totals = {category: sum(row[3] for row in sections if row[1] == category) for category in categories}
     first_section = {row[1]: row[0] for row in reversed(sections)}  # 每一类资产排在最前的章节
     assert all(category in first_section for category in categories), "有的类别没有章节，资产条无处可跳"
@@ -1486,6 +1745,9 @@ def main() -> int:
         html = render()
     except GuideError as exc:
         print(f"技能速查有误，面板未生成：{exc}", file=sys.stderr)
+        return 1
+    except PageError as exc:
+        print(f"工作六步法那一页有误，面板未生成：{exc}", file=sys.stderr)
         return 1
     OUT.write_text(html, encoding="utf-8")
     print(f"已生成 {OUT}（{OUT.stat().st_size / 1024:.1f} KB）")
