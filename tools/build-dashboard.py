@@ -1034,7 +1034,7 @@ a.sub-name:hover { color: var(--accent); text-decoration-color: currentColor }
   .stamp-y, .stamp-d { padding: 0; color: var(--hero-ink); font: 500 12px/1.6 var(--sans); letter-spacing: .02em }
   .stamp-y::after { content: "." }
   .stamp-wrap .snap-rel { text-align: left }
-  /* 资产条改成四根横条：窄屏里按比例分段太窄，写不下字；长度仍按真实数量 */
+  /* 资产条改成一类一根横条：窄屏里按比例分段太窄，写不下字；长度仍按真实数量 */
   .band { display: grid; gap: 2px; margin-top: 18px }
   .band .seg { display: grid; grid-template-columns: minmax(4.9em, auto) minmax(0, 1fr) auto; align-items: center;
     gap: 10px; min-height: 44px; padding: 0 6px; border-radius: 7px; background: transparent; color: var(--hero-ink) }
